@@ -20,6 +20,11 @@ backend/data
 **/__pycache__
 **/.pytest_cache
 backend/.venv
+# Vercel prefers these over requirements.txt, and they list no dependencies. Remove these three lines only after
+# `uv add -r requirements.txt` has filled them in.
+backend/pyproject.toml
+backend/uv.lock
+backend/src
 backend/tests
 backend/benchmarks
 web/node_modules
