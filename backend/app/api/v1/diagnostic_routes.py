@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from app.api.v1.assessment_routes import _own, _snapshots, _view, grade_and_finalize
 from app.core.container import Container, get_container
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import idempotency_key, rate_limited_user
 from app.observability.metrics import metrics
 
@@ -90,6 +90,8 @@ async def start(body: StartIn, user: str = U, c: Container = C, key: str | None 
         return {**_start_payload(_session(c, user, prev)), "resumed": True, "requested_count": body.question_count}
     topic = c.bank.normalize_topic(body.topic)
     skill, registered = await asyncio.to_thread(c.bank.resolve_or_register, topic)
+    if skill.status.value == "deprecated":
+        raise ConflictError("This topic has been retired. Choose another topic.")
     p = await c.bank.prepare(user, skill, body.question_count, level=body.level, key=key, kind="diagnostic", topic=skill.name if not registered else topic)
     a = await asyncio.to_thread(c.assessments.attempt_row, user, p.attempt_id)
     out = _start_payload(_session(c, user, a))

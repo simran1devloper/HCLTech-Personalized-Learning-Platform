@@ -18,6 +18,7 @@ Proficiency, skill gaps, career readiness and roadmaps are computed **determinis
 - [Technology stack](#technology-stack)
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
+- [Administration](#administration)
 - [Testing](#testing)
 - [API overview](#api-overview)
 - [Security](#security)
@@ -270,6 +271,36 @@ Migrations enable Row Level Security on every application table without adding p
 
 ---
 
+## Administration
+
+| Access role | Can do |
+| --- | --- |
+| `admin` | Everything below, plus manage users (disable, delete permanently, grant roles, sign out), view and compare learner performance, and read the audit log |
+| `reviewer` | Add, edit and delete skills and career roles; edit, retire and restore questions |
+| `learner` | Everyone; no admin screens |
+
+The screens appear under **Administration** in the web app. The API is under `/api/v1/admin`, and every request is checked on the server.
+
+**Create the first administrator** (the person must already have an account):
+
+```bash
+cd backend
+source .venv/bin/activate
+python scripts/grant_admin.py <email>                    # or: --role reviewer, --revoke
+```
+
+The command changes the database configured in `.env`. After that, administrators grant roles in the app.
+
+- The admin screens are switched off while `SECRET_KEY` is a sample value, and need a sign-in from the last 8 hours.
+- AI-generated questions that pass the automatic checks are used without approval.
+- Learner comparisons use graded assessments only. Self-submitted evidence is ignored, and learners with too little data are not ranked.
+- Permanent deletion cannot be undone. Staff changes to skills, career roles and questions are kept across restarts.
+- Tell learners that administrators can view and compare their performance.
+
+The design is described in [adminPanelDashborad.md](adminPanelDashborad.md).
+
+---
+
 ## Testing
 
 ### Backend
@@ -325,11 +356,11 @@ The complete, interactive reference is available at http://localhost:8000/docs w
 - JWT authentication with per-user data isolation.
 - Rate limiting, SSRF-safe URL validation and sanitized error responses.
 - Quiz answers are graded from a server-signed copy.
-- With `ENVIRONMENT=production`, the API refuses to start if `SECRET_KEY` is shorter than 32 characters or left at the built-in default.
+- With `ENVIRONMENT=production`, the API refuses to start if `SECRET_KEY` is shorter than 32 characters or is a sample value.
 
 ### Production checklist
 
-- [ ] Set a unique, randomly generated `SECRET_KEY`. The sample value in `.env.example` is public and is **not** rejected automatically.
+- [ ] Set a unique, randomly generated `SECRET_KEY`. The sample value in `.env.example` is public and is rejected in production.
 - [ ] Set `ENVIRONMENT=production`.
 - [ ] Set `ALLOW_UNSIGNED_QUIZ=false`.
 - [ ] Restrict `ALLOWED_ORIGINS` to your own domains.

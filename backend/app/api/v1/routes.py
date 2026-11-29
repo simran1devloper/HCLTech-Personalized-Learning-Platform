@@ -53,13 +53,17 @@ def discover_skills(body: DiscoverSkillsIn, user: str = U, c: Container = C):
 # ---------------- goals & careers ----------------
 @router.get("/careers", tags=["careers"])
 def list_careers(user: str = U, c: Container = C):
-    return [{"slug": r.slug, "title": r.title, "requirements": [x.model_dump() for x in r.requirements]}
-            for r in c.careers.list_roles()]
+    roles = c.careers.list_roles()
+    goals = c.store.list_goals(user)
+    if goals and (mine := c.careers.get_role(goals[-1]["role_slug"])) and mine.status == "archived":
+        roles = [*roles, mine]                     # a retired role stays visible to the learner who chose it
+    return [{"slug": r.slug, "title": r.title, "status": r.status, "requirements": [x.model_dump() for x in r.requirements]} for r in roles]
 
 
 @router.post("/goals", status_code=201, tags=["goals"])
 def create_goal(body: GoalIn, user: str = U, c: Container = C):
-    if not c.careers.get_role(body.role_slug):
+    chosen = c.careers.get_role(body.role_slug)
+    if not chosen or chosen.status != "active":
         raise NotFoundError("unknown career role")
     goal = {"goal_id": str(uuid4()), "role_slug": body.role_slug, "hours_per_week": body.hours_per_week,
             "created_at": datetime.now(timezone.utc).isoformat()}

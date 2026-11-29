@@ -15,6 +15,8 @@ class RegisterRequest(BaseModel):
     @classmethod
     def name_must_be_valid(cls, v: str) -> str:
         v = v.strip()
+        if len(v) < 2:      # the length limit above counts surrounding spaces
+            raise ValueError("Name must be at least 2 characters")
         if not re.match(r"^[\w\s\-'.]+$", v):
             raise ValueError("Name contains invalid characters")
         return v
@@ -37,6 +39,11 @@ class UserOut(BaseModel):
     id: str
     name: str
     email: str
+
+
+class MeOut(UserOut):
+    roles: list[str]
+    status: str = "active"
 
 
 class TokenResponse(BaseModel):

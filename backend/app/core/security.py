@@ -9,14 +9,11 @@ from fastapi import Depends, Header, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
 
+from app.core.access import Unauthorized, ensure_account
 from app.core.config import AppSettings, get_settings
-from app.core.exceptions import AppError, RateLimited
+from app.core.exceptions import RateLimited
 
 _bearer = HTTPBearer(auto_error=False)
-
-
-class Unauthorized(AppError):
-    status_code, code = 401, "unauthorized"
 
 
 def decode_token(token: str, s: AppSettings) -> dict[str, Any]:
@@ -30,11 +27,11 @@ def decode_token(token: str, s: AppSettings) -> dict[str, Any]:
     return payload
 
 
-async def current_user_id(creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
-                          s: AppSettings = Depends(get_settings)) -> str:
+def current_user_id(creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+                    s: AppSettings = Depends(get_settings)) -> str:
     if creds is None:
         raise Unauthorized("missing bearer token")
-    return str(decode_token(creds.credentials, s)["sub"])
+    return ensure_account(decode_token(creds.credentials, s))
 
 
 class SlidingWindowLimiter:
@@ -62,6 +59,23 @@ def get_limiter() -> SlidingWindowLimiter:
     if _limiter is None:
         _limiter = SlidingWindowLimiter(get_settings().RATE_LIMIT_PER_MINUTE)
     return _limiter
+
+
+_named: dict[tuple[str, int], SlidingWindowLimiter] = {}
+
+
+def limit(name: str, key: str, per_minute: int) -> None:
+    """A separate in-process budget (sign-in attempts, AI generation) next to the general per-route limit."""
+    limiter = _named.get((name, per_minute))
+    if limiter is None:
+        limiter = _named[(name, per_minute)] = SlidingWindowLimiter(per_minute)
+    limiter.check(key)
+
+
+def reset_limits() -> None:
+    global _limiter
+    _limiter = None
+    _named.clear()
 
 
 async def rate_limited_user(request: Request, user_id: str = Depends(current_user_id)) -> str:

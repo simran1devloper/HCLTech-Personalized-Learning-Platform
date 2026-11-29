@@ -1,7 +1,8 @@
 """Seed catalogue (idempotent). (name, category, difficulty, hours, aliases)."""
 from __future__ import annotations
 
-from app.core.exceptions import ConflictError
+from app.core.exceptions import ConflictError, CycleError
+from app.domains.skill_registry.normalize import slugify
 from app.domains.skill_registry.repository import SnapshotSkillRepository
 from app.domains.skill_registry.service import SkillRegistry
 
@@ -64,29 +65,40 @@ DEPENDENCIES = [
 ]
 
 
-def _sync_aliases(registry: SkillRegistry) -> None:
+def _sync_aliases(registry: SkillRegistry, staff: set[str]) -> None:
     """The catalogue owns its aliases: databases seeded by an older version get new aliases, and an alias moved between skills (e.g. "rest api" now
     belongs to REST API Design) is moved there too. Idempotent; aliases the catalogue does not mention are left alone."""
-    from app.domains.skill_registry.normalize import slugify
     owner = {slugify(a): name for name, _c, _d, _h, aliases in SKILLS for a in aliases}
+    # names staff gave to skills they manage stay theirs
+    taken = {slugify(x) for s in registry.repo.list(limit=100000)[0] if s.skill_id in staff for x in [s.name, *s.aliases]}
     for name, _c, _d, _h, aliases in SKILLS:
         s = registry.resolve(name, 1.0)
-        if not s:
+        if not s or s.skill_id in staff or s.slug != slugify(name):
             continue
         keep = [a for a in s.aliases if owner.get(slugify(a), name) == name]
-        want = list(dict.fromkeys(keep + [a for a in aliases if a not in keep]))
+        want = list(dict.fromkeys(keep + [a for a in aliases if a not in keep and slugify(a) not in taken]))
         if want != list(s.aliases):
             registry.repo.update(s.model_copy(update={"aliases": want}))
 
 
 def seed(registry: SkillRegistry) -> None:
     registry = SkillRegistry(SnapshotSkillRepository(registry.repo))   # an already seeded database costs two queries
+    deleted, staff = registry.repo.seed_exclusions()
     for name, cat, diff, hours, aliases in SKILLS:
+        if slugify(name) in deleted:
+            continue
         try:
             registry.create_skill(name, category=cat, difficulty=diff, estimated_hours=hours, aliases=aliases)
         except ConflictError:
             pass
-    _sync_aliases(registry)
+    _sync_aliases(registry, staff)
     for skill, pre, minp in DEPENDENCIES:
+        if slugify(skill) in deleted or slugify(pre) in deleted:
+            continue
         s, p = registry.resolve(skill, 1.0), registry.resolve(pre, 1.0)
-        registry.add_dependency(s.skill_id, p.skill_id, minp)
+        if not s or not p or s.skill_id in staff:       # staff decide the prerequisites of the skills they manage
+            continue
+        try:
+            registry.add_dependency(s.skill_id, p.skill_id, minp)
+        except CycleError:                              # a prerequisite added by staff already points the other way
+            continue

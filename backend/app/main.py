@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
 
+from app.api.v1 import admin_routes
 from app.api.v1.assessment_routes import router as assessment_router
 from app.api.v1.diagnostic_routes import router as diagnostic_router
 from app.api.v1.extra_routes import router as extra_router
@@ -30,6 +31,8 @@ def install(app: FastAPI) -> None:
     app.include_router(tutor_router)
     app.include_router(history_router)
     app.include_router(workspace_router)
+    app.include_router(admin_routes.admins)
+    app.include_router(admin_routes.staff)
 
     @app.exception_handler(AppError)
     async def _app_error(_: Request, exc: AppError):

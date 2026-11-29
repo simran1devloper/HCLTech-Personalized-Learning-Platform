@@ -58,6 +58,10 @@ class AssessmentStore:
         with self.db.begin() as c:
             return c.execute(update(B).where(B.c.id == question_id).values(**vals)).rowcount == 1
 
+    def ids_by_source(self, source_type: str) -> set[str]:
+        with self.db.begin() as c:
+            return set(c.execute(select(B.c.id).where(B.c.source_type == source_type)).scalars())
+
     def count_by_source(self, source_type: str) -> int:
         with self.db.begin() as c:
             return c.execute(select(func.count()).select_from(B).where(B.c.source_type == source_type)).scalar_one()

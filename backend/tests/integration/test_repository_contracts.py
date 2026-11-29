@@ -148,7 +148,7 @@ def test_reseeding_an_already_seeded_database_needs_only_two_queries(db):
     statements = []
     sa.event.listen(db.engine, "before_cursor_execute", lambda *a: statements.append(a[2]))
     seed(reg)
-    assert len(statements) <= 3, statements          # skill count, skills, dependencies
+    assert len(statements) <= 5, statements          # skill count, skills, dependencies, staff deletions, staff-managed skills
     assert (reg.repo.list(limit=999), reg.repo.list_dependencies()) == before
 
 

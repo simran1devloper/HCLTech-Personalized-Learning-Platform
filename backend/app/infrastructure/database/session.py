@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import datetime, timezone
 
 from sqlalchemy.dialects import postgresql as pg_dialect
@@ -12,6 +13,7 @@ from app.infrastructure.database.migrate import ensure_schema
 
 log = logging.getLogger("database")
 _db: Db | None = None
+_lock = threading.Lock()
 
 
 def utc_iso() -> str:
@@ -26,12 +28,15 @@ def insert_for(db: Db, table):
 def get_database() -> Db:
     global _db
     if _db is None:
-        from app.core.config import get_settings
-        s = get_settings()
-        _db = Db(resolve_url(s.STORE_BACKEND, s.DATABASE_PATH, s.DATABASE_URL))
-        how = ensure_schema(_db)
-        if how != "current":
-            log.info("database schema %s", how)
+        with _lock:   # requests run in a thread pool: the first ones must not migrate the database twice
+            if _db is None:
+                from app.core.config import get_settings
+                s = get_settings()
+                db = Db(resolve_url(s.STORE_BACKEND, s.DATABASE_PATH, s.DATABASE_URL))
+                how = ensure_schema(db)
+                if how != "current":
+                    log.info("database schema %s", how)
+                _db = db          # published only once it is ready
     return _db
 
 

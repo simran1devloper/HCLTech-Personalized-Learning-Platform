@@ -7,6 +7,7 @@ from sqlalchemy import delete, func, insert, or_, select, update
 from app.domains.skill_registry.models import Dependency, Skill
 from app.infrastructure.database.engine import Db
 from app.infrastructure.database.session import insert_for
+from app.infrastructure.database.tables import catalogue_deletions as deletions
 from app.infrastructure.database.tables import skill_dependencies as deps
 from app.infrastructure.database.tables import skills as t
 
@@ -31,6 +32,13 @@ class SqlSkillRepository:
 
     def __init__(self, db: Db):
         self.db = db
+
+    def seed_exclusions(self):
+        d = deletions
+        with self.db.begin() as c:
+            gone = set(c.execute(select(d.c.item_key).where(d.c.kind == "skill")).scalars())
+            staff = set(c.execute(select(t.c.skill_id).where(t.c.managed_by == "staff")).scalars())
+        return gone, staff
 
     def get(self, skill_id):
         with self.db.begin() as c:

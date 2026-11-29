@@ -13,7 +13,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -30,6 +30,9 @@ from services.content_service import generate_content, get_history, _record_hist
 from services import personalization as pz
 from services import session_generation as sg
 from services.pipeline import with_heartbeats
+from app.core.access import ensure_account
+from app.core.config import get_settings
+from app.core.security import get_limiter, limit
 from app.core.exceptions import NotFoundError
 from app.core.container import get_container
 from services.agent_service import chat as agent_chat
@@ -63,15 +66,16 @@ security = HTTPBearer()
 
 # ── Auth Dependency ──
 
-def get_current_user_id(credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
-    """Extract and validate user_id from Bearer token."""
-    payload = decode_access_token(credentials.credentials)
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token payload."
-        )
+def get_current_user_id(request: Request, credentials: HTTPAuthorizationCredentials = Depends(security)) -> str:
+    """The signed-in learner: valid token, account still allowed to use it, within the request limit."""
+    user_id = ensure_account(decode_access_token(credentials.credentials))
+    get_limiter().check(f"{user_id}:{request.url.path}")
+    return user_id
+
+
+def generating_user_id(request: Request, user_id: str = Depends(get_current_user_id)) -> str:
+    """For routes that call the AI model, which costs money: a much smaller budget."""
+    limit("generation", f"{user_id}:{request.url.path}", get_settings().GENERATION_RATE_LIMIT_PER_MINUTE)
     return user_id
 
 
@@ -86,7 +90,7 @@ def get_current_user_id(credentials: HTTPAuthorizationCredentials = Depends(secu
 )
 async def generate_quiz_endpoint(
     payload: QuizGenerateRequest,
-    user_id: str = Depends(get_current_user_id)
+    user_id: str = Depends(generating_user_id)
 ):
     """
     Generate 10 MCQ questions for the given topic using Gemini AI.
@@ -119,7 +123,7 @@ def _sse(event: str, data: dict) -> str:
 
 
 @router.post("/generate-quiz/stream", summary="Generate a quiz and stream the pipeline's progress")
-async def generate_quiz_stream_endpoint(payload: QuizGenerateRequest, user_id: str = Depends(get_current_user_id)):
+async def generate_quiz_stream_endpoint(payload: QuizGenerateRequest, user_id: str = Depends(generating_user_id)):
     """
     Server-Sent Events: `meta` {stages} → `stage` {id,label,status,attempt?,duration_ms?,detail?}* → `done` {quiz} | `error`.
     The final `quiz` has the same shape as POST /generate-quiz (including quiz_token).
@@ -165,7 +169,7 @@ async def submit_quiz_endpoint(
     if payload.quiz_token:
         # Authoritative path: questions + correct answers come from the signed server copy.
         questions = _verify_quiz(payload.quiz_token, user_id)["qs"]
-    elif not settings.ALLOW_UNSIGNED_QUIZ:
+    elif not settings.ALLOW_UNSIGNED_QUIZ or get_settings().is_production:   # client-supplied answers are never trusted in production
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="quiz_token is required.")
     else:
         log.warning("submit-quiz without quiz_token: grading client-supplied answers (legacy, forgeable)")
@@ -198,7 +202,7 @@ async def submit_quiz_endpoint(
 )
 async def generate_content_endpoint(
     payload: ContentGenerateRequest,
-    user_id: str = Depends(get_current_user_id)
+    user_id: str = Depends(generating_user_id)
 ):
     """
     Generate full personalized study materials including:
@@ -263,7 +267,7 @@ async def generate_content_endpoint(
 @router.post("/generate-content/stream", summary="Generate study materials, streaming each section as it completes")
 async def generate_content_stream_endpoint(
     payload: ContentStreamRequest,
-    user_id: str = Depends(get_current_user_id)
+    user_id: str = Depends(generating_user_id)
 ):
     """
     Server-Sent Events: `meta` {sections,total,cached} → `section` {name,value,ok}* → `done` {content,incomplete_sections}
@@ -354,7 +358,7 @@ async def get_history_endpoint(
 )
 async def agent_chat_endpoint(
     payload: AgentChatRequest,
-    user_id: str = Depends(get_current_user_id)
+    user_id: str = Depends(generating_user_id)
 ):
     """
     Send a message to the proactive AI tutor agent.

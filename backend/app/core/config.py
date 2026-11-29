@@ -7,6 +7,8 @@ from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 INSECURE_DEFAULT_SECRET = "change-this-secret-key-in-production"
+# Values published in this repository (code default and .env.example): anyone can forge tokens signed with them.
+PUBLIC_SECRETS = frozenset({INSECURE_DEFAULT_SECRET, "your-super-secret-jwt-key-change-this-in-production"})
 
 
 class AppSettings(BaseSettings):
@@ -99,15 +101,22 @@ class AppSettings(BaseSettings):
     # Optional infra
     REDIS_URL: str = ""
     RATE_LIMIT_PER_MINUTE: int = 60
+    AUTH_RATE_LIMIT_PER_MINUTE: int = 10        # sign-in attempts per account per minute; per network address it is 6x this
+    GENERATION_RATE_LIMIT_PER_MINUTE: int = 10  # AI generation requests per learner per route per minute (/learning)
+    ADMIN_SESSION_HOURS: int = 8                # admin and reviewer screens need a sign-in no older than this
     SEARCH_PROVIDER: str = ""  # optional external search; empty = disabled
 
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT.lower() == "production"
 
+    @property
+    def has_public_secret(self) -> bool:
+        return self.SECRET_KEY in PUBLIC_SECRETS
+
     def assert_safe_for_environment(self) -> None:
-        if self.is_production and (self.SECRET_KEY == INSECURE_DEFAULT_SECRET or len(self.SECRET_KEY) < 32):
-            raise RuntimeError("SECRET_KEY must be set to a strong value (>=32 chars) in production")
+        if self.is_production and (self.has_public_secret or len(self.SECRET_KEY) < 32):
+            raise RuntimeError("SECRET_KEY must be set to a strong value (>=32 chars, not a sample value) in production")
 
 
 @lru_cache

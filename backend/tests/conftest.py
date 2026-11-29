@@ -16,6 +16,9 @@ os.environ["SUPABASE_KEY"] = ""
 os.environ["DB_BACKEND"] = "sqlite"
 os.environ["STORE_BACKEND"] = "sqlite"
 os.environ["DATABASE_URL"] = ""
+# many tests sign in and generate in quick succession; the tests of these limits lower them
+os.environ["AUTH_RATE_LIMIT_PER_MINUTE"] = "1000"
+os.environ["GENERATION_RATE_LIMIT_PER_MINUTE"] = "1000"
 
 import pytest
 from fastapi.testclient import TestClient
@@ -32,7 +35,7 @@ def client():
     from app.core.container import reset_container
     from app.core import security
     reset_container()
-    security._limiter = None
+    security.reset_limits()
     import main
     return TestClient(main.app, raise_server_exceptions=False)
 
@@ -43,7 +46,7 @@ def live_client():
     from app.core.container import reset_container
     from app.core import security
     reset_container()
-    security._limiter = None
+    security.reset_limits()
     import main
     with TestClient(main.app, raise_server_exceptions=False) as c:
         yield c
@@ -131,3 +134,25 @@ def _postgres_schema_per_test(monkeypatch):
     with admin.connect() as c:
         c.execute(sa.text(f"DROP SCHEMA {schema} CASCADE"))
     admin.dispose()
+
+
+# ------------------------------------------------------------------ real accounts with access roles (administration tests)
+@pytest.fixture
+def account(client):
+    """account('Asha', role='admin') registers a real user, grants the role and returns .id, .email, .headers and .login()."""
+    from types import SimpleNamespace
+
+    from app.core.container import get_container
+    from app.infrastructure.database.roles import RoleRepository
+
+    def make(name: str, role: str | None = None, password: str = "Passw0rd!123"):
+        email = f"{name.lower().replace(' ', '.')}.{uuid.uuid4().hex[:6]}@example.com"
+        r = client.post("/auth/register", json={"name": name, "email": email, "password": password})
+        assert r.status_code == 201, r.text
+        uid = r.json()["user"]["id"]
+        if role:
+            RoleRepository(get_container().store.db).grant(uid, role)
+        login = lambda: client.post("/auth/login", json={"email": email, "password": password})  # noqa: E731
+        return SimpleNamespace(id=uid, name=name, email=email, password=password, login=login,
+                               headers={"Authorization": f"Bearer {r.json()['access_token']}"})
+    return make

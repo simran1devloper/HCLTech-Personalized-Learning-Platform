@@ -15,12 +15,17 @@ class SkillRepository(Protocol):
     def list_dependencies(self) -> list[Dependency]: ...
     def add_dependency(self, dep: Dependency) -> None: ...
     def remove_dependency(self, skill_id: str, prerequisite_id: str) -> None: ...
+    def seed_exclusions(self) -> tuple[set[str], set[str]]: ...
 
 
 class InMemorySkillRepository:
     def __init__(self):
         self._skills: dict[str, Skill] = {}
         self._deps: dict[tuple[str, str], Dependency] = {}
+
+    def seed_exclusions(self):
+        """(slugs staff deleted, skill ids staff manage): what seeding must leave alone."""
+        return set(), set()
 
     def get(self, skill_id):
         return self._skills.get(skill_id)
@@ -66,6 +71,9 @@ class SnapshotSkillRepository(InMemorySkillRepository):
         self._target = target
         self._skills = {s.skill_id: s for s in target.list(limit=100000)[0]}
         self._deps = {(d.skill_id, d.prerequisite_id): d for d in target.list_dependencies()}
+
+    def seed_exclusions(self):
+        return self._target.seed_exclusions()
 
     def add(self, skill):
         self._target.add(skill)

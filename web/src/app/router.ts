@@ -2,7 +2,8 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 declare module 'vue-router' {
-  interface RouteMeta { public?: boolean; title?: string; layout?: 'auth' | 'app' }
+  /** `roles`: the page is shown only to holders of one of these access roles (the server enforces the same rule). */
+  interface RouteMeta { public?: boolean; title?: string; layout?: 'auth' | 'app'; roles?: ('admin' | 'reviewer')[] }
 }
 
 // Route-level code splitting: each page is its own chunk.
@@ -20,15 +21,29 @@ export const routes: RouteRecordRaw[] = [
   { path: '/history', name: 'history', component: () => import('@/pages/HistoryPage.vue'), meta: { title: 'Content History' } },
   { path: '/history/:id', name: 'history-session', component: () => import('@/pages/HistorySessionPage.vue'), meta: { title: 'Saved content' } },
   { path: '/analytics', name: 'analytics', component: () => import('@/pages/AnalyticsPage.vue'), meta: { title: 'Analytics' } },
+  { path: '/admin', redirect: { name: 'admin-skills' } },
+  { path: '/admin/users', name: 'admin-users', component: () => import('@/pages/admin/AdminUsersPage.vue'), meta: { title: 'Users', roles: ['admin'] } },
+  { path: '/admin/users/:id', name: 'admin-user', component: () => import('@/pages/admin/AdminUserPage.vue'), meta: { title: 'User', roles: ['admin'] } },
+  { path: '/admin/performance', name: 'admin-performance', component: () => import('@/pages/admin/AdminPerformancePage.vue'), meta: { title: 'Compare learners', roles: ['admin'] } },
+  { path: '/admin/performance/:id', name: 'admin-learner', component: () => import('@/pages/admin/AdminLearnerPage.vue'), meta: { title: 'Learner performance', roles: ['admin'] } },
+  { path: '/admin/skills', name: 'admin-skills', component: () => import('@/pages/admin/AdminSkillsPage.vue'), meta: { title: 'Manage skills', roles: ['admin', 'reviewer'] } },
+  { path: '/admin/career-roles', name: 'admin-roles', component: () => import('@/pages/admin/AdminRolesPage.vue'), meta: { title: 'Career roles', roles: ['admin', 'reviewer'] } },
+  // Questions screen hidden for now (see ADMIN_NAV in composables/useNav.ts)
+  // { path: '/admin/questions', name: 'admin-questions', component: () => import('@/pages/admin/AdminQuestionsPage.vue'), meta: { title: 'Questions', roles: ['admin', 'reviewer'] } },
+  { path: '/admin/audit', name: 'admin-audit', component: () => import('@/pages/admin/AdminAuditPage.vue'), meta: { title: 'Audit log', roles: ['admin'] } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFoundPage.vue'), meta: { title: 'Not found' } },
 ]
 
 export function createAppRouter(history = createWebHistory()) {
   const router = createRouter({ history, routes, scrollBehavior: () => ({ top: 0 }) })
-  router.beforeEach((to) => {
+  router.beforeEach(async (to) => {
     const auth = useAuthStore()
     if (!to.meta.public && !auth.isAuthenticated) return { name: 'login', query: { redirect: to.fullPath } }
     if (to.meta.public && auth.isAuthenticated) return { name: 'dashboard' }
+    if (to.meta.roles) {
+      await auth.loadRoles(true)
+      if (!to.meta.roles.some((r) => auth.roles?.includes(r))) return { name: 'dashboard' }
+    }
   })
   router.afterEach((to) => { document.title = `${to.meta.title ?? 'LearnAI'} · LearnAI` })
   return router

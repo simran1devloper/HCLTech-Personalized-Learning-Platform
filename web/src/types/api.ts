@@ -3,6 +3,7 @@ export interface ApiErrorBody { code: string; message: string; details?: Record<
 export interface Page<T> { items: T[]; total: number; offset: number; limit: number }
 export interface User { id: string; name: string; email: string }
 export interface TokenResponse { access_token: string; token_type: string; user: User }
+export interface Me extends User { roles: string[]; status: string }
 
 export interface Skill {
   skill_id: string; slug: string; name: string; description: string; category: string; domain: string
@@ -18,7 +19,7 @@ export interface ProficiencyHistory {
   snapshots: { proficiency_score: number; confidence_score: number; evidence_count: number; snapshot_at: string; proficiency_version: string }[]
   evidence: { kind: string; score: number; difficulty: number; n_items: number; occurred_at: string; source_id: string | null }[]
 }
-export interface CareerRole { slug: string; title: string; requirements: { skill_slug: string; target_level: number; importance: number; critical: boolean }[] }
+export interface CareerRole { slug: string; title: string; status?: 'active' | 'archived'; requirements: { skill_slug: string; target_level: number; importance: number; critical: boolean }[] }
 export interface Goal { goal_id: string; role_slug: string; hours_per_week: number; created_at: string }
 export interface GapItem {
   skill_id: string; name: string; current: number; target: number; gap: number; confidence: number

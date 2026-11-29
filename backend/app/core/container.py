@@ -7,9 +7,10 @@ from __future__ import annotations
 import threading
 from dataclasses import dataclass
 
+from app.core import access
 from app.domains.assessments.models import Question
 from app.domains.assessments.seed import seed_questions
-from app.domains.careers.service import CareerService
+from app.domains.careers.service import ROLES, CareerService
 from app.domains.resource_engine.service import ResourceService
 from app.domains.skill_intelligence.explorer import ExplorerService
 from app.domains.skill_registry.repository import SnapshotSkillRepository
@@ -20,6 +21,7 @@ from app.domains.assessments.bank.seeding import seed_question_bank
 from app.domains.assessments.bank.service import QuestionBankService
 from app.domains.assessments.generation import AssessmentGeneration
 from app.infrastructure.database.assessment_store import AssessmentStore
+from app.infrastructure.database.career_store import CareerStore
 from app.infrastructure.database.content_history_store import ContentHistoryStore
 from app.infrastructure.database.learner_store import Attempt, LearnerStore  # noqa: F401 (re-exported)
 from app.infrastructure.database.session import get_database, reset_database
@@ -60,7 +62,9 @@ def get_container() -> Container:
                 qs = {q.question_id: q for q in seed_questions(SkillRegistry(SnapshotSkillRepository(reg.repo)))}
                 ast_store = AssessmentStore(db)
                 seed_question_bank(ast_store, reg)  # idempotent; a single COUNT once seeded
-                careers, learner, hist = CareerService(reg), LearnerStore(db), ContentHistoryStore(db)
+                roles = CareerStore(db)
+                roles.seed(ROLES, SkillRegistry(SnapshotSkillRepository(reg.repo)))
+                careers, learner, hist = CareerService(reg, loader=roles.load_all), LearnerStore(db), ContentHistoryStore(db)
                 _container = Container(reg, careers, qs, learner, Cache(InMemoryBackend()),
                                        ResourceService([]), ast_store, QuestionBankService(ast_store, registry=reg), ExplorerService(reg, careers, learner, hist),
                                        hist)  # no external search adapter configured by default
@@ -73,3 +77,4 @@ def reset_container() -> None:
     global _container
     _container = None
     reset_database()
+    access.invalidate()

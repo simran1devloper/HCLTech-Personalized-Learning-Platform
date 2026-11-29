@@ -12,6 +12,7 @@ type Sig = { signal?: AbortSignal }
 export const authApi = {
   login: (b: { email: string; password: string }) => http<T.TokenResponse>('/auth/login', { method: 'POST', body: b, auth: false }),
   register: (b: { name: string; email: string; password: string }) => http<T.TokenResponse>('/auth/register', { method: 'POST', body: b, auth: false }),
+  me: (s: Sig = {}) => http<T.Me>('/auth/me', s),
 }
 export const skillsApi = {
   list: (p: { q?: string; category?: string; offset?: number; limit?: number } = {}, s: Sig = {}) =>

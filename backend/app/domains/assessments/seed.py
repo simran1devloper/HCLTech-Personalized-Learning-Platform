@@ -6,11 +6,13 @@ from app.domains.assessments.models import Question, QuestionType as T, RubricCr
 
 
 def seed_questions(registry) -> list[Question]:
-    sid = lambda n: registry.resolve(n, 1.0).skill_id
+    def sid(name: str) -> str:
+        found = registry.resolve(name, 1.0)
+        return found.skill_id if found else ""      # staff deleted the skill: its built-in questions are dropped below
     mc = lambda i, skill, d, prompt, opts, ok, why, obj: Question(
         question_id=i, skill_id=sid(skill), type=T.MCQ, prompt=prompt, difficulty=d, options=opts, correct=[ok],
         explanation=why, objective=obj)
-    return [
+    questions = [
         mc("py-1", "Python", 1, "What does `len([1, 2, 3])` return?", ["2", "3", "4", "Error"], 1, "len counts items.", "built-ins"),
         mc("py-2", "Python", 2, "Which type is immutable?", ["list", "dict", "tuple", "set"], 2, "Tuples cannot be modified after creation.", "data types"),
         mc("py-3", "Python", 3, "What does `@functools.lru_cache` do?", ["Logs calls", "Memoizes results by arguments", "Runs code in a thread", "Freezes a class"], 1, "It caches return values keyed on arguments.", "decorators"),
@@ -28,3 +30,4 @@ def seed_questions(registry) -> list[Question]:
                          RubricCriterion(id="s", description="storage / scaling strategy", keywords_any=["shard", "partition", "replica"])],
                  explanation="Strong answers address caching, key generation and storage scaling.", objective="scalability trade-offs"),
     ]
+    return [q for q in questions if q.skill_id]

@@ -133,6 +133,8 @@ async def create_assessment(body: AssessmentCreateIn, response: Response, user: 
     if (cached := idempotency.get(user, "assessments", key)) is not None:
         return cached
     skill = await asyncio.to_thread(_skill, c, body.skill)
+    if skill.status.value == "deprecated":
+        raise ConflictError("This skill has been retired. Choose another skill.")
     prior_attempt = await asyncio.to_thread(c.assessments.attempt_by_key, user, key) if key else None
     active = prior_attempt if prior_attempt and prior_attempt.get("generation_status") else await asyncio.to_thread(c.assessments.active_generation, user, skill.skill_id)
     if active:   # same key replayed, or a second Start while this skill is already generating: attach to that attempt, never generate twice

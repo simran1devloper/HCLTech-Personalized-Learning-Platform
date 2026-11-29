@@ -18,5 +18,6 @@ class CareerRole(BaseModel):
     title: str
     description: str = ""
     requirements: list[SkillRequirement]
+    status: str = "active"      # archived roles keep working for learners who already chose them
     # curated, NOT learner evidence; never mixed into the readiness score
     market_notes: str = "Curated requirement list; not a labour-market measurement."

@@ -2,6 +2,9 @@
 It is NOT a hiring probability and contains no labour-market estimate."""
 from __future__ import annotations
 
+import time
+from typing import Callable
+
 from pydantic import BaseModel
 
 from app.domains.careers.models import CareerRole, SkillRequirement
@@ -63,15 +66,33 @@ class ReadinessReport(BaseModel):
 
 
 class CareerService:
-    def __init__(self, registry: SkillRegistry, roles: list[CareerRole] | None = None):
-        self.registry = registry
+    CACHE_TTL_S = 15.0      # how long another process may keep serving a role that staff just changed
+
+    def __init__(self, registry: SkillRegistry, roles: list[CareerRole] | None = None, loader: Callable[[], list[CareerRole]] | None = None):
+        """With a ``loader`` (the database) roles are read from it; otherwise the given or built-in list is used."""
+        self.registry, self._loader = registry, loader
         self._roles = {r.slug: r for r in (roles if roles is not None else ROLES)}
+        self._loaded_at = float("-inf")
+
+    def _all(self) -> dict[str, CareerRole]:
+        if self._loader and time.monotonic() - self._loaded_at >= self.CACHE_TTL_S:
+            self._roles = {r.slug: r for r in self._loader()}
+            self._loaded_at = time.monotonic()
+        return self._roles
+
+    def invalidate(self) -> None:
+        self._loaded_at = float("-inf")
+
+    def all_roles(self) -> list[CareerRole]:
+        return sorted(self._all().values(), key=lambda r: r.slug)
 
     def list_roles(self) -> list[CareerRole]:
-        return sorted(self._roles.values(), key=lambda r: r.slug)
+        """Roles a learner can choose."""
+        return [r for r in self.all_roles() if r.status == "active"]
 
     def get_role(self, slug: str) -> CareerRole | None:
-        return self._roles.get(slug)
+        """Any stored role, archived included."""
+        return self._all().get(slug)
 
     def targets_for(self, role: CareerRole) -> list[Target]:
         out = []

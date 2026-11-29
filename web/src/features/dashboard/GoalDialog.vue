@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import Dialog from '@/components/ui/Dialog.vue'
@@ -15,7 +15,8 @@ const emit = defineEmits<{ saved: [slug: string] }>()
 const qc = useQueryClient()
 const roles = useRoles()
 const slug = ref(''); const hours = ref('5')
-watch(() => roles.data.value, (r) => { if (r?.length && !slug.value) slug.value = r[0].slug }, { immediate: true })
+const choosable = computed(() => (roles.data.value ?? []).filter((r) => r.status !== 'archived'))   // retired roles cannot be newly chosen
+watch(choosable, (r) => { if (r.length && !slug.value) slug.value = r[0].slug }, { immediate: true })
 const hoursNum = () => Math.min(80, Math.max(1, Number(hours.value) || 5))
 const save = useMutation({
   mutationFn: () => careerApi.createGoal({ role_slug: slug.value, hours_per_week: hoursNum() }),
@@ -29,7 +30,7 @@ const save = useMutation({
     <ErrorState v-else-if="roles.isError.value" :message="(roles.error.value as Error).message" @retry="roles.refetch()" />
     <form v-else class="space-y-4" @submit.prevent="save.mutate()">
       <fieldset class="max-h-[40vh] space-y-2 overflow-y-auto p-0.5"><legend class="mb-1 text-sm font-medium">Target role</legend>
-        <label v-for="r in roles.data.value" :key="r.slug" class="flex cursor-pointer items-center gap-2 rounded-md border p-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">
+        <label v-for="r in choosable" :key="r.slug" class="flex cursor-pointer items-center gap-2 rounded-md border p-2.5 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent">
           <input v-model="slug" type="radio" name="role" :value="r.slug" class="accent-[var(--primary)]" />{{ r.title }}<span class="ml-auto text-xs text-muted-foreground">{{ r.requirements.length }} skills</span>
         </label>
       </fieldset>

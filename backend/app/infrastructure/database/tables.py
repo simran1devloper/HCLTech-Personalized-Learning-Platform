@@ -50,6 +50,9 @@ users = sa.Table(
     "users", metadata,
     sa.Column("id", S(64), primary_key=True), sa.Column("name", S(80), nullable=False), sa.Column("email", S(320), nullable=False, unique=True),
     sa.Column("password_hash", sa.Text, nullable=False), sa.Column("created_at", S(40), nullable=False),
+    # revision 0012: account status ('active' | 'disabled'), token revocation counter, last activity
+    sa.Column("status", S(12), nullable=False, server_default="active"), sa.Column("token_version", sa.Integer, nullable=False, server_default="0"),
+    sa.Column("last_seen_at", UTCDateTime),
     sa.CheckConstraint("length(name) BETWEEN 2 AND 80", name="name_length"))
 learning_history = sa.Table(
     "learning_history", metadata,
@@ -67,6 +70,7 @@ skills = sa.Table(
     sa.Column("estimated_hours", sa.Float, nullable=False, server_default="10"), sa.Column("aliases", sa.Text, nullable=False, server_default="[]"),
     sa.Column("parent_skill_id", S(64), sa.ForeignKey("skills.skill_id", ondelete="SET NULL")),
     sa.Column("status", S(20), nullable=False, server_default="active"), sa.Column("created_at", S(40), nullable=False), sa.Column("updated_at", S(40), nullable=False),
+    sa.Column("managed_by", S(8), nullable=False, server_default="seed"),          # revision 0012: 'staff' rows are never rewritten by seeding
     sa.CheckConstraint("difficulty BETWEEN 1 AND 5", name="difficulty_range"), sa.CheckConstraint("estimated_hours > 0", name="hours_positive"),
     sa.CheckConstraint("status IN ('active','deprecated','proposed')", name="status_values"), sa.Index("idx_skills_category", "category", "status"))
 skill_dependencies = sa.Table(
@@ -222,7 +226,7 @@ audit_log = sa.Table(
     "audit_log", metadata,
     sa.Column("audit_id", BigId, primary_key=True, autoincrement=True), sa.Column("user_id", S(64)), sa.Column("action", S(80), nullable=False),
     sa.Column("entity", S(60)), sa.Column("entity_id", S(64)), sa.Column("details", JSONType), sa.Column("created_at", UTCDateTime, nullable=False),
-    sa.Index("idx_audit_user", "user_id", "created_at"))
+    sa.Index("idx_audit_user", "user_id", "created_at"), sa.Index("idx_audit_created", "created_at"))
 
 # ---------------------------------------------------------------------------------------- idempotency (revision 0003)
 idempotency_keys = sa.Table(
@@ -356,3 +360,23 @@ content_section_state = sa.Table(
     sa.Column("session_id", S(36), sa.ForeignKey("content_sessions.id", ondelete="CASCADE"), primary_key=True), sa.Column("section_key", S(60), primary_key=True),
     sa.Column("understood", sa.Boolean, nullable=False, server_default=sa.false()), sa.Column("bookmarked", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column("note", sa.Text, nullable=False, server_default=""), sa.Column("opened_at", UTCDateTime), sa.Column("updated_at", UTCDateTime, nullable=False))
+
+
+# ---------------------------------------------------------------------------------------- staff-managed catalogue (revision 0012)
+career_roles = sa.Table(
+    "career_roles", metadata,
+    sa.Column("slug", S(80), primary_key=True), sa.Column("title", S(120), nullable=False), sa.Column("description", sa.Text, nullable=False, server_default=""),
+    sa.Column("market_notes", sa.Text, nullable=False, server_default=""), sa.Column("status", S(10), nullable=False, server_default="active"),
+    sa.Column("managed_by", S(8), nullable=False, server_default="seed"), sa.Column("created_at", UTCDateTime, nullable=False), sa.Column("updated_at", UTCDateTime, nullable=False),
+    sa.CheckConstraint("status IN ('active','archived')", name="status_values"))
+career_role_requirements = sa.Table(
+    "career_role_requirements", metadata,
+    sa.Column("role_slug", S(80), sa.ForeignKey("career_roles.slug", ondelete="CASCADE"), primary_key=True),
+    sa.Column("skill_id", S(64), sa.ForeignKey("skills.skill_id"), primary_key=True), sa.Column("position", sa.Integer, nullable=False, server_default="0"),
+    sa.Column("target_level", sa.Float, nullable=False), sa.Column("importance", sa.Float, nullable=False), sa.Column("critical", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.CheckConstraint("target_level BETWEEN 0 AND 5", name="target_range"), sa.CheckConstraint("importance BETWEEN 0 AND 1", name="importance_range"))
+# Tombstones: what staff permanently deleted, so seeding does not recreate it (kind='skill'|'role') and old tokens stay dead (kind='user').
+catalogue_deletions = sa.Table(
+    "catalogue_deletions", metadata,
+    sa.Column("kind", S(12), primary_key=True), sa.Column("item_key", S(120), primary_key=True), sa.Column("deleted_at", UTCDateTime, nullable=False))
+

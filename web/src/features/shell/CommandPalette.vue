@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { Cog, LogOut, Network, Palette, RefreshCw } from 'lucide-vue-next'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
-import { NAV } from '@/composables/useNav'
+import { NAV, adminNav } from '@/composables/useNav'
 import { skillsApi, roadmapApi } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -25,7 +25,7 @@ async function replanLatest() {
   toast.success(r.changed ? 'Roadmap re-planned' : 'No changes needed')
 }
 const base = computed<Cmd[]>(() => [
-  ...NAV.map((n) => ({ id: 'nav-' + n.name, group: 'Go to', label: n.label, icon: n.icon, hint: n.keywords, run: () => { router.push({ name: n.name }) } })),
+  ...[...NAV, ...adminNav(auth.roles)].map((n) => ({ id: 'nav-' + n.name, group: 'Go to', label: n.label, icon: n.icon, hint: n.keywords, run: () => { router.push({ name: n.name }) } })),
   { id: 'a-theme', group: 'Actions', label: ui.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme', icon: Palette, hint: 'theme dark light appearance', run: () => ui.toggleTheme() },
   { id: 'a-replan', group: 'Actions', label: 'Re-plan my latest roadmap', icon: RefreshCw, hint: 'update roadmap', run: replanLatest },
   { id: 'a-signout', group: 'Actions', label: 'Sign out', icon: LogOut, run: () => { auth.logout(); qc.clear(); router.push({ name: 'login' }) } },

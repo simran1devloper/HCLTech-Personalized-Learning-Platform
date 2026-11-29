@@ -8,7 +8,7 @@ import ThemeToggle from '@/components/ThemeToggle.vue'
 import Button from '@/components/ui/Button.vue'
 import DropdownMenu, { type MenuItem } from '@/components/ui/DropdownMenu.vue'
 import Tooltip from '@/components/ui/Tooltip.vue'
-import { NAV } from '@/composables/useNav'
+import { NAV, adminNav } from '@/composables/useNav'
 import { analyticsApi } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -23,6 +23,9 @@ const qc = useQueryClient()
 // Notifications = the backend's rule-based insights (real data). Shares the dashboard's cached query.
 const { data: summary } = useQuery({ queryKey: ['analytics', 'summary'], queryFn: ({ signal }) => analyticsApi.summary({ signal }), enabled: computed(() => auth.isAuthenticated) })
 const notifications = computed<MenuItem[]>(() => (summary.value?.insights ?? []).map((i) => ({ label: i.text, onSelect: () => router.push({ name: i.kind === 'next' ? 'roadmap' : 'analytics' }) })))
+
+const admin = computed(() => adminNav(auth.roles))
+watch(() => auth.token, () => auth.loadRoles(), { immediate: true })
 
 const initials = computed(() => (auth.user?.name ?? '?').split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase())
 const userMenu = computed<MenuItem[]>(() => [
@@ -58,6 +61,16 @@ watch(() => route.fullPath, () => { ui.mobileNavOpen = false })
             <span v-if="!ui.sidebarCollapsed">{{ n.label }}</span>
           </RouterLink>
         </Tooltip>
+        <template v-if="admin.length">
+          <p :class="ui.sidebarCollapsed ? 'my-2 border-t' : 'px-3 pb-1 pt-4 text-xs font-semibold uppercase text-muted-foreground'"><span v-if="!ui.sidebarCollapsed">Administration</span></p>
+          <Tooltip v-for="n in admin" :key="n.name" :text="n.label">
+            <RouterLink :to="{ name: n.name }" :aria-label="ui.sidebarCollapsed ? n.label : undefined"
+              class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground" active-class="nav-active font-medium">
+              <component :is="n.icon" class="size-4 shrink-0" aria-hidden="true" />
+              <span v-if="!ui.sidebarCollapsed">{{ n.label }}</span>
+            </RouterLink>
+          </Tooltip>
+        </template>
       </nav>
       <div class="border-t p-2">
         <Button variant="ghost" class="w-full justify-start" :aria-label="ui.sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'" :aria-expanded="!ui.sidebarCollapsed" @click="ui.sidebarCollapsed = !ui.sidebarCollapsed">
@@ -70,10 +83,10 @@ watch(() => route.fullPath, () => { ui.mobileNavOpen = false })
     <!-- Mobile drawer -->
     <div v-if="ui.mobileNavOpen" class="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
       <div class="absolute inset-0 bg-slate-900/40" @click="ui.mobileNavOpen = false" />
-      <nav class="absolute inset-y-0 left-0 w-72 space-y-1 border-r bg-card p-3" aria-label="Mobile navigation">
+      <nav class="absolute inset-y-0 left-0 w-72 space-y-1 overflow-y-auto border-r bg-card p-3" aria-label="Mobile navigation">
         <div class="mb-2 flex items-center justify-between px-2"><span class="font-semibold">LearnAI</span>
           <Button variant="ghost" size="icon" aria-label="Close menu" @click="ui.mobileNavOpen = false"><X /></Button></div>
-        <RouterLink v-for="n in NAV" :key="n.name" :to="{ name: n.name }" class="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent" active-class="nav-active font-medium">
+        <RouterLink v-for="n in [...NAV, ...admin]" :key="n.name" :to="{ name: n.name }" class="flex min-h-11 items-center gap-3 rounded-md px-3 text-sm hover:bg-accent" active-class="nav-active font-medium">
           <component :is="n.icon" class="size-4" aria-hidden="true" />{{ n.label }}
         </RouterLink>
       </nav>
