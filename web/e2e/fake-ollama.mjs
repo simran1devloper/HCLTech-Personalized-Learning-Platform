@@ -52,7 +52,6 @@ http.createServer(async (req, res) => {
         if (name === 'key_concepts') return reply(JSON.stringify({ key_concepts: [1, 2, 3, 4].map((i) => ({ term: `Concept ${i}`, definition: `Definition ${i}.` })) }))
         if (name === 'flashcards') return reply(JSON.stringify({ flashcards: [1, 2, 3, 4].map((i) => ({ question: `Card question ${i}?`, answer: `Card answer ${i}.` })) }))
         if (name === 'recommendations') return reply(JSON.stringify({ weak_areas: ['Weak area one'], next_topics: [{ title: 'Next topic', reason: 'Builds on this.' }], practice_suggestions: ['Practice daily'], resources: [] }))
-        if (name === 'agent_intro') return reply('Hi! Welcome to your study session, ask me anything.')
         return reply(`## ${name} heading\n\nGenerated ${name} content that is long enough to be accepted by validation.\n\n\`\`\`python\nprint("${name}")\n\`\`\`\n`)
       }
       return reply('Short narration.')

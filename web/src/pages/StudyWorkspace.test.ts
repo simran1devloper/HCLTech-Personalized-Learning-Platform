@@ -5,24 +5,24 @@ import * as api from '@/services/api'
 import { ApiError } from '@/services/http'
 import type { ContentSessionDetail, PipelineReport, SectionState, WorkspaceState } from '@/types/api'
 
-const KEYS = ['summary', 'key_concepts', 'deep_dive', 'real_world_applications', 'viva_voice', 'practical_guide', 'learning_roadmap', 'flashcards', 'recommendations', 'agent_intro']
-const TITLES: Record<string, string> = { summary: 'Summary', key_concepts: 'Key concepts', deep_dive: 'Deep dive', real_world_applications: 'Real-world applications', viva_voice: 'Interview Q&A', practical_guide: 'Practical implementation guide', learning_roadmap: 'Roadmap', flashcards: 'Flashcards', recommendations: 'Recommendations', agent_intro: 'Tutor intro' }   // backend titles: the workspace shows its own
+const KEYS = ['summary', 'key_concepts', 'deep_dive', 'real_world_applications', 'viva_voice', 'practical_guide', 'learning_roadmap', 'flashcards', 'recommendations']
+const TITLES: Record<string, string> = { summary: 'Summary', key_concepts: 'Key concepts', deep_dive: 'Deep dive', real_world_applications: 'Real-world applications', viva_voice: 'Interview Q&A', practical_guide: 'Practical implementation guide', learning_roadmap: 'Roadmap', flashcards: 'Flashcards', recommendations: 'Recommendations' }   // backend titles: the workspace shows its own
 const now = new Date().toISOString()
 const profile = { career: { slug: 'devops-engineer', title: 'DevOps Engineer' }, level: 'Expert', weak: ['Safety and reliability'], strong: ['Agent fundamentals'], diagnostic_session_id: 'd1', fingerprint: 'p1' }
 const detail = (missing: string[] = [], o: Partial<ContentSessionDetail> = {}): ContentSessionDetail => ({
-  id: 's1', title: 'Agentic AI', description: '', topic: 'Agentic AI', content_type: 'study_guide', learning_level: 'Expert', language: 'en', status: 'active', total_sections: 10, completed_sections: 10 - missing.length,
+  id: 's1', title: 'Agentic AI', description: '', topic: 'Agentic AI', content_type: 'study_guide', learning_level: 'Expert', language: 'en', status: 'active', total_sections: 9, completed_sections: 9 - missing.length,
   created_at: now, updated_at: now, last_accessed_at: null, archived_at: null, tags: [], active_jobs: [], metadata: { request: { topic: 'Agentic AI', level: 'Expert', score: 9 } }, context: { profile },
   sections: KEYS.map((k) => ({ section_key: k, section_title: TITLES[k], status: missing.includes(k) ? 'NOT_STARTED' : 'COMPLETED', content_version: missing.includes(k) ? 0 : 1, has_content: !missing.includes(k), updated_at: now })), ...o })
 const contentOf = (missing: string[] = []) => ({ session_id: 's1', topic: 'Agentic AI', level: 'Expert', incomplete_sections: missing, sections: Object.fromEntries(KEYS.filter((k) => !missing.includes(k)).map((k) => [k, k === 'key_concepts' ? [{ term: 'Agents', definition: 'Autonomous loops' }, { term: 'Tools', definition: 'Callable functions' }] : k === 'flashcards' ? [{ question: 'q', answer: 'a' }] : k === 'recommendations' ? { weak_areas: ['Safety'], next_topics: [], practice_suggestions: [] } : `## ${TITLES[k]}\n\nBody of ${k}.\n\n- First useful point about ${k} here\n- Second useful point about ${k} here`])) })
 const report = (rows: Partial<PipelineReport['sections'][number]>[] = [], over = {}): PipelineReport => ({ sections: KEYS.map((k) => ({ section_key: k, title: TITLES[k], status: 'COMPLETED', version: 1, source: 'generated' as const, input_tokens: 50, output_tokens: 150, latency_ms: 3000, attempts: 1, job_status: 'COMPLETED', error: null, error_code: null, ...(rows.find((r) => r.section_key === k) ?? {}) })),
-  active_jobs: 0, totals: { sections: 10, completed: 10, generated: 10, reused: 0, failed: 0, input_tokens: 500, output_tokens: 1500, latency_ms: 30000 }, profile, ...over })
+  active_jobs: 0, totals: { sections: 9, completed: 9, generated: 9, reused: 0, failed: 0, input_tokens: 500, output_tokens: 1500, latency_ms: 30000 }, profile, ...over })
 
 function sseResponse(events: [string, object][]) { return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join(''))); c.close() } }), { status: 200 }) }
 
 function setup(o: { missing?: string[]; failed?: string; route?: string; state?: Record<string, Partial<SectionState>> } = {}) {
   const missing = o.missing ?? []
   const store: Record<string, SectionState> = Object.fromEntries(Object.entries(o.state ?? {}).map(([k, v]) => [k, { understood: false, bookmarked: false, note: '', opened_at: null, ...v }]))
-  const wsState = (): WorkspaceState => ({ sections: store, progress: { total: 10, understood: 0, opened: 0, bookmarked: 0, understood_pct: 0, reading_pct: 0 } })
+  const wsState = (): WorkspaceState => ({ sections: store, progress: { total: 9, understood: 0, opened: 0, bookmarked: 0, understood_pct: 0, reading_pct: 0 } })
   const spies = {
     get: vi.spyOn(api.historyApi, 'get').mockResolvedValue(detail(missing)),
     content: vi.spyOn(api.historyApi, 'content').mockResolvedValue(contentOf(missing)),
@@ -49,8 +49,8 @@ describe('restoring a saved session (refresh persistence)', () => {
     expect(wrapper.get('[data-test=topic]').text()).toBe('Agentic AI'); expect(wrapper.get('[data-test=career]').text()).toBe('DevOps Engineer'); expect(wrapper.get('[data-test=level]').text()).toBe('Expert')
     expect(wrapper.text()).toContain('Extra depth on your weak areas'); expect(wrapper.text()).toContain('Safety and reliability'); expect(wrapper.text()).toContain('Not re-teaching: Agent fundamentals')
     expect(wrapper.get('[data-test=overall-pct]').text()).toBe('10%'); expect(wrapper.get('[data-test=reading-pct]').text()).toBe('20%'); expect(wrapper.get('[data-test=completed]').text()).toBe('1 / 10')
-    expect(wrapper.text()).toContain('Table of Contents'); expect(wrapper.text()).toContain('2 of 10 sections read'); expect(wrapper.findAll('[role=tab]')).toHaveLength(10)
-    expect(wrapper.text()).toContain('10 of 10 sections ready'); expect(fetchSpy).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Table of Contents'); expect(wrapper.text()).toContain('2 of 9 sections read'); expect(wrapper.findAll('[role=tab]')).toHaveLength(10)
+    expect(wrapper.text()).toContain('9 of 9 sections ready'); expect(fetchSpy).not.toHaveBeenCalled()
   })
   it('contains nothing specific to any career: a different goal and topic render the same way', async () => {
     const { spies, mount } = setup(); spies.get.mockResolvedValue(detail([], { topic: 'Kubernetes', title: 'Kubernetes', context: { profile: { ...profile, career: { slug: 'cloud-engineer', title: 'Cloud Engineer' }, weak: [], strong: [] } } }))
@@ -74,7 +74,7 @@ describe('restoring a saved session (refresh persistence)', () => {
 describe('generation: only what is missing, only when asked', () => {
   it('a missing section shows Generate; clicking asks the server for exactly that section (never the completed ones)', async () => {
     const { fetchSpy, mount } = setup({ missing: ['deep_dive'] }); fetchSpy.mockResolvedValue(sseResponse([['meta', { sections: ['deep_dive'], session_id: 's1' }], ['section', { name: 'deep_dive', value: '## Deep', ok: true }], ['done', { incomplete_sections: [] }]]))
-    const { wrapper } = await mount(); expect(wrapper.text()).toContain('10 of 10 sections ready'.replace('10 of', '9 of')); expect(fetchSpy).not.toHaveBeenCalled()    // nothing starts by itself
+    const { wrapper } = await mount(); expect(wrapper.text()).toContain('8 of 9 sections ready'); expect(fetchSpy).not.toHaveBeenCalled()    // nothing starts by itself
     await tab(wrapper, 'Deep Dive').trigger('click'); await flushPromises(); expect(wrapper.text()).toContain('This section has not been generated yet')
     await btn(wrapper, 'Generate this section').trigger('click'); await flushPromises()
     const [url, init] = fetchSpy.mock.calls[0] as any; expect(url).toContain('/api/v1/content-sessions/s1/sections/deep_dive/generate')
@@ -132,7 +132,7 @@ describe('live preview while a section is being written', () => {
     expect(wrapper.get('[data-test=md]').text()).toBe('## Partial heading\nSecond line')                 // deltas append in order
     s.send('chunk', { name: 'deep_dive', attempt: 1, seq: 1, kind: 'md', delta: 'DUPLICATE' }); await settle()
     expect(wrapper.get('[data-test=md]').text()).not.toContain('DUPLICATE')                                  // a replayed seq is ignored
-    expect(wrapper.text()).not.toContain('10 of 10 sections ready'); expect(wrapper.find('[aria-label="Knowledge check"]').exists()).toBe(false)   // a preview is not a finished section
+    expect(wrapper.text()).not.toContain('9 of 9 sections ready'); expect(wrapper.find('[aria-label="Knowledge check"]').exists()).toBe(false)   // a preview is not a finished section
     s.send('section', { name: 'deep_dive', value: '## Final validated text', ok: true }); s.send('done', { incomplete_sections: [] }); s.close(); await settle()
     expect(wrapper.get('[data-test=md]').text()).toBe('## Final validated text'); expect(wrapper.find('[data-testid=section-writing]').exists()).toBe(false)
   })
@@ -239,7 +239,7 @@ describe('every saved session opens here', () => {
     m.spies.get.mockResolvedValue(detail([], { sections: [...detail().sections, extra] }))
     m.spies.content.mockResolvedValue({ ...contentOf(), sections: { ...contentOf().sections, 'extra-1': 'Retry with backoff.' } })
     const { wrapper } = await m.mount()
-    expect(wrapper.findAll('[role=tab]')).toHaveLength(10)                 // follow-ups are not one of the guide's sections
+    expect(wrapper.findAll('[role=tab]')).toHaveLength(9)                  // follow-ups are not one of the guide's sections
     await btn(wrapper, 'Follow-ups (1)').trigger('click'); await flushPromises(); expect(wrapper.text()).toContain('Retry with backoff.')
     await wrapper.get('input[aria-label="Ask a follow-up"]').setValue('Explain idempotency'); await wrapper.get('[data-test=follow-up]').trigger('submit'); await flushPromises()
     const [url, init] = m.fetchSpy.mock.calls[0] as any; expect(url).toContain('/continue'); expect(JSON.parse(init.body)).toEqual({ instruction: 'Explain idempotency' })

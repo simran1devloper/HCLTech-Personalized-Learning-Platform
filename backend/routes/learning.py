@@ -255,7 +255,6 @@ async def generate_content_endpoint(
         "learning_roadmap":         content.get("learning_roadmap", ""),
         "flashcards":               content.get("flashcards", []),
         "recommendations":          content.get("recommendations", {}),
-        "agent_intro":              content.get("agent_intro", ""),
         "incomplete_sections":      content.get("incomplete_sections", []),
     }
 

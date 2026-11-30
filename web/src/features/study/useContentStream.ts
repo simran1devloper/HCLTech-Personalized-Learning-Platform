@@ -7,7 +7,7 @@ import { applyChunk, type PartialSection } from '@/features/content/partial'
 export const SECTION_LABELS: Record<string, string> = {
   summary: 'Summary', key_concepts: 'Key concepts', deep_dive: 'Deep dive', real_world_applications: 'Real-world',
   viva_voice: 'Interview Q&A', practical_guide: 'Practical implementation guide', learning_roadmap: 'Roadmap', flashcards: 'Flashcards',
-  recommendations: 'Recommendations', agent_intro: 'Tutor intro',
+  recommendations: 'Recommendations',
 }
 
 /** Streams study material section by section. Sections are usable as soon as they arrive; failed ones can be

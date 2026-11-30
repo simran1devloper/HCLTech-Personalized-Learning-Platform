@@ -71,14 +71,11 @@ _P = [
                   'Return JSON: {"weak_areas": [2 strings], "next_topics": [3 objects {"title", "reason"}], '
                   '"practice_suggestions": [4 strings], "resources": [3 objects {"title", "description"}]}. '
                   "Base weak areas on the diagnostic score."),
-    SectionPrompt("agent_intro", "1.0.0", "text", 160,
-                  "Write a warm 2-3 sentence greeting from the AI tutor that mentions the learner's level and score, names "
-                  "1-2 areas to work on, and invites their first question. Plain text only."),
 ]
 SECTION_PROMPTS: Dict[str, SectionPrompt] = {p.section: p for p in _P}
 
 # Time-budget planning: core sections are generated first; optional ones are deferred ("generate on demand") when time is short.
-CORE_SECTIONS = ("summary", "key_concepts", "flashcards", "deep_dive", "learning_roadmap", "recommendations", "agent_intro")
+CORE_SECTIONS = ("summary", "key_concepts", "flashcards", "deep_dive", "learning_roadmap", "recommendations")
 OPTIONAL_SECTIONS = ("real_world_applications", "viva_voice", "practical_guide")
 # Smallest useful output when a markdown section has to be shortened to fit the budget (JSON/text sections are never shortened).
 MIN_TOKENS = {"summary": 300, "deep_dive": 600, "real_world_applications": 350, "viva_voice": 500, "practical_guide": 700, "learning_roadmap": 350}
@@ -89,7 +86,7 @@ EXPECTED_FRACTION = 0.65
 SECTION_ICONS: Dict[str, str] = {
     "summary": "file-text", "key_concepts": "key-round", "deep_dive": "microscope", "real_world_applications": "globe",
     "viva_voice": "mic", "practical_guide": "wrench", "learning_roadmap": "map", "flashcards": "layers",
-    "recommendations": "target", "agent_intro": "bot",
+    "recommendations": "target",
 }
 
 

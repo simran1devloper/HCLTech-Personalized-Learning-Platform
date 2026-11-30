@@ -34,7 +34,7 @@ LEASE_S = 60.0
 WORKER_ID = f"api-{os.getpid()}-{uuid.uuid4().hex[:6]}"
 SECTION_TITLES = {"summary": "Summary", "key_concepts": "Key concepts", "deep_dive": "Deep dive", "real_world_applications": "Real-world applications",
                   "viva_voice": "Interview Q&A", "practical_guide": "Practical implementation guide", "learning_roadmap": "Roadmap", "flashcards": "Flashcards",
-                  "recommendations": "Recommendations", "agent_intro": "Tutor intro"}
+                  "recommendations": "Recommendations"}
 SECTION_SPEC = [(n, SECTION_TITLES[n]) for n in cg.SECTION_NAMES]
 _last_recovery = 0.0
 

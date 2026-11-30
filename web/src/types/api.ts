@@ -161,7 +161,7 @@ export interface LegacyQuizResult { topic: string; score: number; total: number;
 export interface LegacyContent {
   topic: string; level: string; summary: string; key_concepts: unknown; deep_dive: string; real_world_applications: string
   viva_voice: string; best_practices?: string; practical_guide?: string; learning_roadmap: string; flashcards: { question: string; answer: string }[]
-  recommendations: { weak_areas: string[]; next_topics: unknown[]; practice_suggestions: string[]; resources: unknown[] }; agent_intro?: string
+  recommendations: { weak_areas: string[]; next_topics: unknown[]; practice_suggestions: string[]; resources: unknown[] }
 }
 export interface LegacyHistoryItem { id: string; topic: string; score: number; level: string; created_at: string }
 

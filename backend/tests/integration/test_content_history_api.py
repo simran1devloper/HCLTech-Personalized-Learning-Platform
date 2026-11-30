@@ -33,13 +33,13 @@ def sid_of(events):
 def test_generation_is_persisted_per_section_and_reopening_makes_no_model_calls(client, model):
     ev = generate(client)
     sid = sid_of(ev)
-    assert ev[0][1]["session_created"] is True and len(model.calls) == 10
+    assert ev[0][1]["session_created"] is True and len(model.calls) == 9
     n = len(model.calls)
 
     lst = client.get(API, headers=H()).json()
     assert lst["total"] == 1 and lst["items"][0]["id"] == sid
     item = lst["items"][0]
-    assert (item["title"], item["learning_level"], item["completed_sections"], item["total_sections"], item["status"]) == ("Python decorators", "Intermediate", 10, 10, "completed")
+    assert (item["title"], item["learning_level"], item["completed_sections"], item["total_sections"], item["status"]) == ("Python decorators", "Intermediate", 9, 9, "completed")
     assert "content" not in item and "metadata" not in item                      # list is summary-only
     assert client.get(f"{API}/search", params={"q": "decorators"}, headers=H()).json()["total"] == 1
     assert client.get(f"{API}/search", params={"q": "nomatch"}, headers=H()).json()["total"] == 0
@@ -70,7 +70,7 @@ def test_missing_section_is_generated_alone_and_attached_to_the_same_session(cli
     sid = sid_of(ev)
     assert ev[-1][1]["incomplete_sections"] == ["viva_voice"]
     s = client.get(f"{API}/{sid}", headers=H()).json()
-    assert s["completed_sections"] == 9 and s["status"] == "active"
+    assert s["completed_sections"] == 8 and s["status"] == "active"
     assert next(x for x in s["sections"] if x["section_key"] == "viva_voice")["status"] == "FAILED"
     assert client.get(f"{API}/{sid}/content", headers=H()).json()["incomplete_sections"] == ["viva_voice"]   # placeholder text was NOT saved
 
@@ -78,7 +78,7 @@ def test_missing_section_is_generated_alone_and_attached_to_the_same_session(cli
     ev = sse(client.post(f"{API}/{sid}/sections/viva_voice/generate", headers=H()).text)
     assert model.calls == ["viva_voice"] and ev[-1][0] == "done"
     s = client.get(f"{API}/{sid}", headers=H()).json()
-    assert s["completed_sections"] == 10 and s["status"] == "completed"
+    assert s["completed_sections"] == 9 and s["status"] == "completed"
     model.calls.clear()                                                           # generating a completed section = database read
     sse(client.post(f"{API}/{sid}/sections/viva_voice/generate", headers=H()).text)
     assert model.calls == []
@@ -90,7 +90,7 @@ def test_continue_resumes_only_what_is_missing(client, model):
     model.fail = set(); model.calls.clear()
     ev = sse(client.post(f"{API}/{sid}/continue", headers=H()).text)
     assert sorted(model.calls) == ["flashcards", "recommendations"]
-    assert ev[0][1]["reused"] and len(ev[0][1]["reused"]) == 8 and client.get(f"{API}/{sid}", headers=H()).json()["status"] == "completed"
+    assert ev[0][1]["reused"] and len(ev[0][1]["reused"]) == 7 and client.get(f"{API}/{sid}", headers=H()).json()["status"] == "completed"
 
 
 def test_regenerate_keeps_previous_version_and_failed_regeneration_changes_nothing(client, model):
@@ -113,7 +113,7 @@ def test_regenerate_keeps_previous_version_and_failed_regeneration_changes_nothi
     assert client.get(f"{API}/{sid}/sections/summary", headers=H()).json()["content_version"] == 2
     assert client.post(f"{API}/{sid}/sections/summary/versions/1/activate", headers=H()).json()["content_version"] == 1
     assert client.get(f"{API}/{sid}/sections/summary", headers=H()).json()["content"] == before["content"]
-    assert client.get(f"{API}/{sid}", headers=H()).json()["completed_sections"] == 10
+    assert client.get(f"{API}/{sid}", headers=H()).json()["completed_sections"] == 9
 
 
 def test_followup_request_adds_a_section_without_touching_the_guide(client, model):
@@ -125,7 +125,7 @@ def test_followup_request_adds_a_section_without_touching_the_guide(client, mode
     s = client.get(f"{API}/{sid}", headers=H()).json()
     extras = [x for x in s["sections"] if x["section_key"].startswith("extra-")]
     assert len(extras) == 1 and extras[0]["section_title"].startswith("Explain idempotency") and extras[0]["status"] == "COMPLETED"
-    assert s["total_sections"] == 10 and s["completed_sections"] == 10 and s["status"] == "completed"   # progress unaffected
+    assert s["total_sections"] == 9 and s["completed_sections"] == 9 and s["status"] == "completed"   # progress unaffected
     content = client.get(f"{API}/{sid}/content", headers=H()).json()["sections"]
     assert {k: v for k, v in content.items() if not k.startswith("extra-")} == snap
 
@@ -133,13 +133,13 @@ def test_followup_request_adds_a_section_without_touching_the_guide(client, mode
 def test_session_management_rename_tags_archive_duplicate_delete(client, model):
     sid = sid_of(generate(client))
     r = client.patch(f"{API}/{sid}", json={"title": "My decorators notes", "tags": ["Python", "Backend"]}, headers=H()).json()
-    assert r["title"] == "My decorators notes" and r["tags"] == ["backend", "python"] and len(model.calls) == 10
+    assert r["title"] == "My decorators notes" and r["tags"] == ["backend", "python"] and len(model.calls) == 9
     assert client.get(f"{API}/search", params={"q": "backend"}, headers=H()).json()["total"] == 1
     assert client.post(f"{API}/{sid}/archive", headers=H()).json()["status"] == "archived"
     assert client.get(API, headers=H()).json()["total"] == 0 and client.get(API, params={"status": "archived"}, headers=H()).json()["total"] == 1
     assert client.post(f"{API}/{sid}/restore", headers=H()).json()["status"] == "completed"
     d = client.post(f"{API}/{sid}/duplicate", headers=H())
-    assert d.status_code == 201 and d.json()["completed_sections"] == 10 and d.json()["id"] != sid and len(model.calls) == 10
+    assert d.status_code == 201 and d.json()["completed_sections"] == 9 and d.json()["id"] != sid and len(model.calls) == 9
     assert client.delete(f"{API}/{sid}", headers=H()).status_code == 204
     assert client.get(f"{API}/{sid}", headers=H()).status_code == 404 and client.delete(f"{API}/{sid}", headers=H()).status_code == 404
     assert client.get(API, headers=H()).json()["total"] == 1                       # the duplicate is independent
@@ -238,7 +238,7 @@ def test_interrupted_generation_keeps_finished_sections_and_resume_regenerates_o
 
     asyncio.run(interrupted())
     got = store.get_session("u1", s["id"])
-    assert 3 <= got["completed_sections"] < 10 and got["status"] == "active"       # not stuck as "generating"; finished work kept
+    assert 3 <= got["completed_sections"] < 9 and got["status"] == "active"       # not stuck as "generating"; finished work kept
     assert not store.jobs_for_session("u1", s["id"], active_only=True)            # leases released immediately
     kept = set(store.get_contents("u1", s["id"]))
     calls_before = list(m.calls)
@@ -265,7 +265,7 @@ def test_simultaneous_requests_for_one_session_never_duplicate_generation(monkey
         return await asyncio.gather(one(), one(), one())
 
     results = asyncio.run(both())
-    assert sorted(m.calls) == sorted(cg.SECTION_NAMES)                             # 10 calls total, not 30
+    assert sorted(m.calls) == sorted(cg.SECTION_NAMES)                             # 9 calls total, not 27
     for evs in results:
         assert evs[-1]["event"] == "done" and evs[-1]["data"]["incomplete_sections"] == []
         assert {e["data"]["name"] for e in evs if e["event"] == "section" and e["data"]["ok"]} == set(cg.SECTION_NAMES)
@@ -296,3 +296,21 @@ def test_partial_regeneration_does_not_add_a_legacy_history_row(client, model, m
     model.fail = set()
     generate(client, sections=["viva_voice"])
     assert rows == ["Python decorators"]
+
+
+def test_a_guide_saved_with_the_retired_tutor_intro_no_longer_shows_or_counts_it(client, model):
+    """Sessions created by earlier versions hold an extra section row; it stays stored but disappears from the guide."""
+    from app.core.container import get_container
+    from app.infrastructure.database.content_history_store import ContentHistoryStore
+    store: ContentHistoryStore = get_container().history
+    old = [*[(n, n) for n in cg.SECTION_NAMES], ("agent_intro", "Tutor intro")]
+    sid = store.create_session("u1", "Old guide", "Beginner", old)["id"]
+    for key, _ in old[:-1]:
+        store.save_section("u1", sid, key, "saved text")             # everything but the retired section is written
+    got = client.get(f"{API}/{sid}", headers=H()).json()
+    assert [x["section_key"] for x in got["sections"]] == cg.SECTION_NAMES
+    assert (got["completed_sections"], got["total_sections"], got["status"]) == (9, 9, "completed")
+    assert "agent_intro" not in client.get(f"{API}/{sid}/content", headers=H()).json()["sections"]
+    assert [r["section_key"] for r in client.get(f"{API}/{sid}/pipeline", headers=H()).json()["sections"]] == cg.SECTION_NAMES
+    sse(client.post(f"{API}/{sid}/continue", headers=H()).text)
+    assert model.calls == []                                          # nothing left to write, and the intro is never generated

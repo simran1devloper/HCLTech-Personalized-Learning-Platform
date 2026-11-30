@@ -73,7 +73,6 @@ def _defaults(topic: str, level: str, score: int) -> Dict[str, Any]:
         "learning_roadmap": "This section could not be generated. Please regenerate it.",
         "flashcards": [],
         "recommendations": {"weak_areas": [], "next_topics": [], "practice_suggestions": [], "resources": []},
-        "agent_intro": f"Hi! I'm your tutor for {topic}. You scored {score}/10 ({level}). Ask me anything to get started.",
     }
 
 
@@ -311,7 +310,7 @@ LABELS = {
     "summary": "Write summary", "key_concepts": "Extract key concepts", "deep_dive": "Write technical deep dive",
     "real_world_applications": "Collect real-world applications", "viva_voice": "Prepare interview questions",
     "practical_guide": "Write practical implementation guide", "learning_roadmap": "Plan learning roadmap", "flashcards": "Create flashcards",
-    "recommendations": "Build recommendations", "agent_intro": "Write tutor introduction",
+    "recommendations": "Build recommendations",
 }
 
 
@@ -429,7 +428,7 @@ def _describe(sec: Section, value: Any, truncated: bool) -> str:
 
 
 # Fast, small sections first so the page fills quickly; the long markdown sections follow in display order.
-START_ORDER = ["summary", "key_concepts", "flashcards", "recommendations", "agent_intro"]
+START_ORDER = ["summary", "key_concepts", "flashcards", "recommendations"]
 
 
 def effective_concurrency() -> int:

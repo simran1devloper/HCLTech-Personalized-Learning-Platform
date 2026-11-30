@@ -114,14 +114,14 @@ def test_the_shared_cache_is_never_crossed_between_different_profiles(client, mo
     set_goal(client, "alice", "ai-engineer")
     generate(client, "alice")
     first = len(model.calls)
-    assert first == 10
+    assert first == 9
     generate(client, "bob")                                                                                              # no goal: must NOT reuse alice's AI-Engineer-flavoured text
-    assert len(model.calls) == first + 10
+    assert len(model.calls) == first + 9
     set_goal(client, "carol", "ai-engineer")
     generate(client, "carol")                                                                                            # identical profile to alice: pure cache reuse
-    assert len(model.calls) == first + 10
+    assert len(model.calls) == first + 9
     generate(client, "carol", new_session=True)
-    assert len(model.calls) == first + 10                                                                                # and a new session of the same profile is served from cache too
+    assert len(model.calls) == first + 9                                                                                # and a new session of the same profile is served from cache too
 
 
 # ------------------------------------------------------------------------------------------------ reading state
@@ -131,7 +131,7 @@ def a_session(client, user="learner-1"):
 
 def test_reading_state_is_persisted_partial_updates_never_clobber_and_progress_is_computed(client, model):
     sid = a_session(client)
-    assert client.get(f"{CS}/{sid}/state", headers=H()).json()["progress"] == {"total": 10, "understood": 0, "opened": 0, "bookmarked": 0, "understood_pct": 0, "reading_pct": 0}
+    assert client.get(f"{CS}/{sid}/state", headers=H()).json()["progress"] == {"total": 9, "understood": 0, "opened": 0, "bookmarked": 0, "understood_pct": 0, "reading_pct": 0}
     put = lambda key, **b: client.put(f"{CS}/{sid}/sections/{key}/state", json=b, headers=H())  # noqa: E731
     assert put("summary", opened=True).json()["opened_at"] is not None
     assert put("summary", understood=True).json()["understood"] is True
@@ -139,7 +139,7 @@ def test_reading_state_is_persisted_partial_updates_never_clobber_and_progress_i
     assert r.json() == {**r.json(), "understood": True, "note": "remember: decorators wrap functions"} and r.json()["opened_at"] is not None          # earlier fields kept
     put("deep_dive", bookmarked=True); put("deep_dive", bookmarked=True)                                                 # idempotent
     st = client.get(f"{CS}/{sid}/state", headers=H()).json()
-    assert st["sections"]["deep_dive"]["bookmarked"] is True and st["progress"] == {"total": 10, "understood": 1, "opened": 1, "bookmarked": 1, "understood_pct": 10, "reading_pct": 10}
+    assert st["sections"]["deep_dive"]["bookmarked"] is True and st["progress"] == {"total": 9, "understood": 1, "opened": 1, "bookmarked": 1, "understood_pct": 11, "reading_pct": 11}
     assert put("summary", understood=False).json()["understood"] is False and client.get(f"{CS}/{sid}/state", headers=H()).json()["progress"]["understood"] == 0
 
 
@@ -180,19 +180,19 @@ def test_pipeline_report_distinguishes_generated_from_reused_and_reports_failure
     by = {r["section_key"]: r for r in p["sections"]}
     assert [r["section_key"] for r in p["sections"]] == cg.SECTION_NAMES and by["summary"]["status"] == "COMPLETED" and by["summary"]["source"] == "generated"
     assert by["flashcards"]["status"] == "FAILED" and by["flashcards"]["job_status"] == "FAILED" and by["flashcards"]["error_code"] == "generation_failed" and by["flashcards"]["source"] is None
-    assert p["totals"]["completed"] == 9 and p["totals"]["generated"] == 9 and p["totals"]["reused"] == 0 and p["totals"]["failed"] == 1
+    assert p["totals"]["completed"] == 8 and p["totals"]["generated"] == 8 and p["totals"]["reused"] == 0 and p["totals"]["failed"] == 1
     model.fail = set(); model.calls.clear()
     generate(client, new_session=False)                                                                                  # only the failed section is generated again
     assert model.calls == ["flashcards"]
     p2 = client.get(f"{CS}/{sid}/pipeline", headers=H()).json()
-    assert p2["totals"]["completed"] == 10 and p2["totals"]["failed"] == 0 and {r["section_key"]: r["source"] for r in p2["sections"]}["flashcards"] == "generated"
+    assert p2["totals"]["completed"] == 9 and p2["totals"]["failed"] == 0 and {r["section_key"]: r["source"] for r in p2["sections"]}["flashcards"] == "generated"
 
 
 def test_pipeline_marks_sections_served_from_the_shared_cache_as_reused(client, model):
     generate(client, "alice")
     sid = generate(client, "bob")[0][1]["session_id"]                                                                    # bob: identical request -> shared cache, no model calls
     p = client.get(f"{CS}/{sid}/pipeline", headers=H("bob")).json()
-    assert p["totals"]["reused"] == 10 and p["totals"]["generated"] == 0 and p["totals"]["input_tokens"] == 0
+    assert p["totals"]["reused"] == 9 and p["totals"]["generated"] == 0 and p["totals"]["input_tokens"] == 0
     assert client.get(f"{CS}/{sid}/pipeline", headers=H("alice")).status_code == 404
 
 

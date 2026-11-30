@@ -154,7 +154,11 @@ def get_session(session_id: str, user: str = U, c: Container = C):
     t0 = time.perf_counter()
     sg.recover_abandoned(_store(c))
     s = _session_or_404(c, user, session_id, touch=True)
-    out = {**s, "sections": _store(c).list_sections(user, session_id, _order(s)) or [], "active_jobs": _store(c).jobs_for_session(user, session_id, active_only=True) or []}
+    sections = _store(c).list_sections(user, session_id, _order(s)) or []
+    if s["total_sections"] != sum(not x["section_key"].startswith(sg.EXTRA_PREFIX) for x in sections):
+        _store(c).recompute(session_id)          # saved when a guide had a section that has since been retired: correct its progress
+        s = _session_or_404(c, user, session_id)
+    out = {**s, "sections": sections, "active_jobs": _store(c).jobs_for_session(user, session_id, active_only=True) or []}
     _timed("content_history_open_ms", t0)
     return out
 

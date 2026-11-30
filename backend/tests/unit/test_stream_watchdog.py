@@ -110,9 +110,10 @@ async def test_section_recovers_on_second_provider_after_silent_first(monkeypatc
 # ------------------------------------------------------------------ scheduling
 def test_fast_sections_start_first_and_the_rest_keep_display_order():
     names = [s.name for s in cg.start_order(cg.SECTIONS)]
-    assert names[:5] == cg.START_ORDER
+    n_first = len(cg.START_ORDER)
+    assert names[:n_first] == cg.START_ORDER
     rest = [n for n in cg.SECTION_NAMES if n not in cg.START_ORDER]
-    assert names[5:] == rest
+    assert names[n_first:] == rest
 
 
 def test_concurrency_depends_on_local_vs_cloud_first_provider(monkeypatch):

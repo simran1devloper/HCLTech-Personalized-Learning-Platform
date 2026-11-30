@@ -10,7 +10,7 @@ test.describe('content history (persistent sessions)', () => {
     await expect(page).toHaveURL(/\/history$/)
     await expect(page.getByRole('heading', { name: 'My Learning History' })).toBeVisible()
     const card = page.getByRole('list', { name: 'Saved content' }).getByRole('listitem').filter({ hasText: 'Python history decorators' })
-    await expect(card).toBeVisible(); await expect(card).toContainText('10/10 sections completed'); await expect(card).toContainText('Completed')
+    await expect(card).toBeVisible(); await expect(card).toContainText('9/9 sections completed'); await expect(card).toContainText('Completed')
     await expectNoA11yViolations(page, 'content history list')
 
     await page.reload()                                                                  // browser refresh
@@ -27,7 +27,7 @@ test.describe('content history (persistent sessions)', () => {
     await card.getByRole('button', { name: 'Open' }).first().click()
     await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)
     await expect(page.getByRole('heading', { name: 'Python history decorators' })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Study material pipeline' })).toContainText('10 of 10 sections ready')
+    await expect(page.getByRole('region', { name: 'Study material pipeline' })).toContainText('9 of 9 sections ready')
     await expect(page.getByText('Version 1')).toBeVisible()                              // persisted content rendered immediately
     await expectNoA11yViolations(page, 'saved session')
     await page.getByRole('tab', { name: 'Flashcards' }).click(); await expect(page.getByRole('group', { name: 'Flashcards' })).toBeVisible()

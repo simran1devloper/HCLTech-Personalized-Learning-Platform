@@ -14,10 +14,10 @@ test.describe('AI learning workspace', () => {
     await expect(page.locator('[data-test=career]')).toHaveText('DevOps Engineer')       // the learner's own goal, not a built-in assumption
     await expect(page.locator('[data-test=topic]')).toHaveText('Docker'); await expect(page.locator('[data-test=level]')).toHaveText(/Beginner|Intermediate|Expert/)
     const mon = page.getByRole('region', { name: 'Study material pipeline' })
-    await expect(mon).toContainText('10 of 10 sections ready'); await mon.getByRole('button', { name: 'Expand details' }).click()
+    await expect(mon).toContainText('9 of 9 sections ready'); await mon.getByRole('button', { name: 'Expand details' }).click()
     for (const t of ['Overview', 'Key Concepts', 'Deep Dive', 'Flashcards']) await expect(mon.locator('[data-test=pipeline-details]')).toContainText(t)
     await expect(mon.locator('[data-test=pipeline-details]')).toContainText(/Completed · \d/)                                                         // measured time per task
-    await expect(page.getByRole('tab')).toHaveCount(10); await expect(page.locator('nav[aria-label="Study sections"]')).toBeVisible()
+    await expect(page.getByRole('tab')).toHaveCount(9); await expect(page.locator('nav[aria-label="Study sections"]')).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible(); await expect(page.getByRole('region', { name: 'Learning objectives' }).or(page.getByLabel('Learning objectives'))).toBeVisible()
     await expect(page.getByLabel('Key takeaways')).toBeVisible(); await expect(page.getByText(/min read/)).toBeVisible()
     const aside = page.getByLabel('Study sidebar'); await expect(aside).toContainText('Table of Contents'); await expect(aside).toContainText('Your Progress'); await expect(aside).toContainText('Recommended Next'); await expect(aside).toContainText('Ask AI Tutor')
@@ -31,15 +31,15 @@ test.describe('AI learning workspace', () => {
     await register(page); await openWorkspace(page, 'Redis')
     const url = page.url()
     await page.getByRole('button', { name: 'Bookmark' }).click(); await page.getByRole('button', { name: 'Mark as Understood' }).click()
-    await expect(page.locator('[data-test=completed]')).toHaveText('1 / 10')
+    await expect(page.locator('[data-test=completed]')).toHaveText('1 / 9')
     await page.getByLabel('My notes').fill('remember: TTL and eviction'); await expect(page.getByText('Saved', { exact: true })).toBeVisible()
-    await page.getByRole('tab', { name: 'Key Concepts' }).click(); await expect(page.getByText(/2 of 10 sections read/)).toBeVisible()
+    await page.getByRole('tab', { name: 'Key Concepts' }).click(); await expect(page.getByText(/2 of 9 sections read/)).toBeVisible()
     let streams = 0; page.on('request', (r) => { if (/content-sessions\/.+\/(generate|regenerate|continue)/.test(r.url())) streams++ })
     await page.reload(); await expect(page).toHaveURL(new RegExp(url.split('/study')[1].slice(0, 12)))
-    await expect(page.locator('[data-test=topic]')).toHaveText('Redis'); await expect(page.locator('[data-test=completed]')).toHaveText('1 / 10')
-    await expect(page.getByRole('region', { name: 'Study material pipeline' })).toContainText('10 of 10 sections ready')
+    await expect(page.locator('[data-test=topic]')).toHaveText('Redis'); await expect(page.locator('[data-test=completed]')).toHaveText('1 / 9')
+    await expect(page.getByRole('region', { name: 'Study material pipeline' })).toContainText('9 of 9 sections ready')
     await page.getByRole('tab', { name: 'Overview' }).click(); await expect(page.getByRole('button', { name: 'Bookmarked' })).toBeVisible(); await expect(page.getByRole('button', { name: 'Understood' })).toBeVisible()
-    await expect(page.getByLabel('My notes')).toHaveValue('remember: TTL and eviction'); await expect(page.getByText(/2 of 10 sections read/)).toBeVisible()
+    await expect(page.getByLabel('My notes')).toHaveValue('remember: TTL and eviction'); await expect(page.getByText(/2 of 9 sections read/)).toBeVisible()
     expect(streams).toBe(0)                                                                                                                         // a refresh never regenerates anything
   })
 

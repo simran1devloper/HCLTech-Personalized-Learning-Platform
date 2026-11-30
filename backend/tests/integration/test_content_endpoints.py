@@ -29,7 +29,7 @@ def model(monkeypatch):
 H = lambda uid="u1": {"Authorization": f"Bearer {make_token(uid)}"}
 BODY = {"topic": "Python decorators", "level": "Intermediate", "score": 6}
 FIELDS = {"topic", "level", "summary", "key_concepts", "deep_dive", "real_world_applications", "viva_voice",
-          "best_practices", "practical_guide", "learning_roadmap", "flashcards", "recommendations", "agent_intro", "incomplete_sections"}
+          "best_practices", "practical_guide", "learning_roadmap", "flashcards", "recommendations", "incomplete_sections"}
 
 
 def sse(text):
@@ -86,7 +86,7 @@ def test_stream_emits_each_section_then_full_content(client, model):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/event-stream")
     ev = sse(r.text)
     meta = ev[0][1]
-    assert ev[0][0] == "meta" and meta["sections"] == cg.SECTION_NAMES and meta["total"] == 10
+    assert ev[0][0] == "meta" and meta["sections"] == cg.SECTION_NAMES and meta["total"] == 9
     assert [x["id"] for x in meta["stages"]] == ["plan", *[f"section:{n}" for n in cg.SECTION_NAMES], "review", "save"]
     assert all(x["status"] == "pending" for x in meta["stages"])
     sections = [d for e, d in ev if e == "section"]
@@ -94,7 +94,7 @@ def test_stream_emits_each_section_then_full_content(client, model):
     # the streaming endpoint is new: it exposes practical_guide only (best_practices remains on the legacy non-streaming response)
     assert ev[-1][0] == "done" and set(ev[-1][1]["content"]) == FIELDS - {"best_practices"}
     cached = sse(client.post("/learning/generate-content/stream", json=BODY, headers=H()).text)  # second time: cache
-    assert cached[-1][1]["cached"] is True and len([e for e, _ in cached if e == "section"]) == 10
+    assert cached[-1][1]["cached"] is True and len([e for e, _ in cached if e == "section"]) == 9
     assert any(e == "stage" and d["id"] == "plan" and "saved copy" in d["detail"] for e, d in cached)
 
 

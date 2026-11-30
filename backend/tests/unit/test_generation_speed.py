@@ -186,31 +186,31 @@ async def guide(topic="Kafka"):
 
 def test_default_hosted_concurrency_covers_a_whole_guide(monkeypatch):
     use(monkeypatch, router(Provider()))
-    assert type(get_settings()).model_fields["CONTENT_SECTION_CONCURRENCY_CLOUD"].default == len(cg.SECTIONS) == 10
+    assert type(get_settings()).model_fields["CONTENT_SECTION_CONCURRENCY_CLOUD"].default == len(cg.SECTIONS) == 9
 
 
 async def test_all_sections_of_a_hosted_guide_are_written_at_once(monkeypatch):
     p = Provider(delay=0.05)
     use(monkeypatch, router(p))
-    monkeypatch.setattr(get_settings(), "CONTENT_SECTION_CONCURRENCY_CLOUD", 10)
+    monkeypatch.setattr(get_settings(), "CONTENT_SECTION_CONCURRENCY_CLOUD", 9)
     out = await guide()
-    assert p.peak == 10 and len(out) == 10 and all(s["ok"] for s in out)
+    assert p.peak == 9 and len(out) == 9 and all(s["ok"] for s in out)
 
 
 async def test_concurrent_guides_share_the_global_cap_and_all_complete(monkeypatch):
     p = Provider(delay=0.02)
     use(monkeypatch, router(p))
-    monkeypatch.setattr(get_settings(), "CONTENT_SECTION_CONCURRENCY_CLOUD", 10)
+    monkeypatch.setattr(get_settings(), "CONTENT_SECTION_CONCURRENCY_CLOUD", 9)
     monkeypatch.setattr(get_settings(), "CONTENT_GLOBAL_CONCURRENCY", 12)
     results = await asyncio.gather(guide("Kafka"), guide("Redis"), guide("Docker"))
-    assert p.peak <= 12 and all(len(r) == 10 and all(s["ok"] for s in r) for r in results)
+    assert p.peak <= 12 and all(len(r) == 9 and all(s["ok"] for s in r) for r in results)
 
 
 async def test_a_burst_of_429_does_not_lose_any_section(monkeypatch):
     p = Provider(limited=15, delay=0.01)                  # more rejections than the breaker threshold, all at once
     use(monkeypatch, router(p))
     out = await guide()
-    assert len(out) == 10 and all(s["ok"] for s in out), [s["name"] for s in out if not s["ok"]]
+    assert len(out) == 9 and all(s["ok"] for s in out), [s["name"] for s in out if not s["ok"]]
 
 
 async def test_learning_plans_use_the_same_concurrency_as_guides(monkeypatch):

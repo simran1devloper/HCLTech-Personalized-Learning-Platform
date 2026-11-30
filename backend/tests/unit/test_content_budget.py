@@ -47,7 +47,7 @@ def test_slow_model_keeps_the_essentials_shortens_markdown_and_never_shrinks_jso
     for n in ("summary", "deep_dive"):
         assert pr.MIN_TOKENS[n] <= plan[n] <= pr.SECTION_PROMPTS[n].max_tokens
     assert plan["deep_dive"] < pr.SECTION_PROMPTS["deep_dive"].max_tokens
-    assert plan["agent_intro"] is None                                  # lowest-priority core section goes first
+    assert plan["recommendations"] is None                              # lowest-priority core section goes first
     assert sum(cb._expected(v) for v in plan.values() if v) <= 600 * 4.0 * cb.SAFETY * 1.2   # fits the budget (floors may add slack)
 
 

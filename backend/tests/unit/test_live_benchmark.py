@@ -16,7 +16,7 @@ async def fake_call(sec, prompt):
 async def test_one_run_collects_per_section_outcomes(monkeypatch):
     monkeypatch.setattr(cg, "_call_model", fake_call)
     r = await lb.one_run("Rust", "Beginner", 5)
-    assert r["sections"] == 10 and r["sections_ok"] == 10 and r["failed_sections"] == [] and r["retried_sections"] == []
+    assert r["sections"] == 9 and r["sections_ok"] == 9 and r["failed_sections"] == [] and r["retried_sections"] == []
     assert r["first_section_s"] is not None and r["first_chunk_s"] is None   # fakes bypass streaming: no chunks
 
 

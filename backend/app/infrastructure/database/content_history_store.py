@@ -33,6 +33,7 @@ SORTS = {"updated": S.c.updated_at.desc(), "created": S.c.created_at.desc(), "ac
          "alphabetical": func.lower(S.c.title).asc()}
 FILTERS = ("all", "completed", "in_progress", "failed", "archived")
 EXTRA_PREFIX = "extra-"   # follow-up sections ("explain X with an example") live beside the guide's own sections
+RETIRED_SECTIONS = ("agent_intro",)   # no longer part of a guide: rows saved by earlier versions are kept but never listed or counted
 _WS = re.compile(r"\s+")
 
 
@@ -270,7 +271,7 @@ class ContentHistoryStore:
         cols = [SEC.c.section_key, SEC.c.section_title, SEC.c.status, SEC.c.content_version, SEC.c.content_hash, SEC.c.model_provider, SEC.c.model_name, SEC.c.input_tokens,
                 SEC.c.output_tokens, SEC.c.updated_at]
         with self.db.begin() as c:
-            rows = c.execute(select(*cols).where(SEC.c.session_id == session_id)).all()
+            rows = c.execute(select(*cols).where(SEC.c.session_id == session_id, SEC.c.section_key.not_in(RETIRED_SECTIONS))).all()
         pos = {k: i for i, k in enumerate(order or [])}
         return sorted((self._section_meta(r) for r in rows), key=lambda s: (pos.get(s["section_key"], 999), s["section_key"]))
 
@@ -295,7 +296,8 @@ class ContentHistoryStore:
         """Active content of completed sections, keyed by section_key (one query)."""
         if not self._exists(user_id, session_id):
             return {}
-        q = select(SEC.c.section_key, SEC.c.content).where(SEC.c.session_id == session_id, SEC.c.status == "COMPLETED", SEC.c.content.is_not(None))
+        q = select(SEC.c.section_key, SEC.c.content).where(SEC.c.session_id == session_id, SEC.c.status == "COMPLETED", SEC.c.content.is_not(None),
+                                                           SEC.c.section_key.not_in(RETIRED_SECTIONS))
         if keys:
             q = q.where(SEC.c.section_key.in_(keys))
         with self.db.begin() as c:
@@ -372,7 +374,8 @@ class ContentHistoryStore:
             self._recompute(c, session_id, now)
 
     def _recompute(self, c, session_id: str, now: datetime) -> None:
-        core = and_(SEC.c.session_id == session_id, ~SEC.c.section_key.startswith(EXTRA_PREFIX, autoescape=True))  # follow-ups never count toward progress
+        core = and_(SEC.c.session_id == session_id, ~SEC.c.section_key.startswith(EXTRA_PREFIX, autoescape=True),   # follow-ups never count toward progress
+                    SEC.c.section_key.not_in(RETIRED_SECTIONS))
         total, done, failed = c.execute(select(func.count(), func.coalesce(func.sum(case((SEC.c.status == "COMPLETED", 1), else_=0)), 0),
                                                func.coalesce(func.sum(case((SEC.c.status == "FAILED", 1), else_=0)), 0)).where(core)).one()
         running = c.execute(select(func.count()).where(JOB.c.session_id == session_id, JOB.c.status.in_(("QUEUED", "RUNNING")))).scalar_one() > 0
@@ -556,7 +559,7 @@ class ContentHistoryStore:
         if not self._exists(user_id, session_id):
             return None
         with self.db.begin() as c:
-            secs = c.execute(select(SEC).where(SEC.c.session_id == session_id)).all()
+            secs = c.execute(select(SEC).where(SEC.c.session_id == session_id, SEC.c.section_key.not_in(RETIRED_SECTIONS))).all()
             jobs = {}
             for j in c.execute(select(JOB).where(JOB.c.session_id == session_id).order_by(JOB.c.created_at)).all():
                 jobs[j.section_key] = j                       # later rows overwrite earlier: the most recent job per section

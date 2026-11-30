@@ -36,7 +36,7 @@ class AppSettings(BaseSettings):
     # shrinks the remaining long sections, or defers optional ones to "generate on demand", so the guide finishes in time.
     # 0 = no budget (always full length).
     CONTENT_TIME_BUDGET_S: float = 600.0
-    CONTENT_SECTION_CONCURRENCY_CLOUD: int = 10  # used when the first provider is a cloud API: a whole guide at once
+    CONTENT_SECTION_CONCURRENCY_CLOUD: int = 9  # used when the first provider is a cloud API: a whole guide at once
     CONTENT_GLOBAL_CONCURRENCY: int = 20  # generation calls in flight across ALL learners (study guides + quiz questions); 0 = no cap
     # Hosted providers write new quiz questions in this many simultaneous calls (1 = a single call). Not used for local Ollama.
     QUESTION_PARALLEL_BATCHES: int = 4

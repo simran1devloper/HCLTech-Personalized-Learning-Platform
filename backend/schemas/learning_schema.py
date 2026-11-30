@@ -103,8 +103,6 @@ class ContentGenerateResponse(BaseModel):
     # Interactive components
     flashcards: List[Flashcard]
     recommendations: Recommendations
-    # AI tutor personalised greeting
-    agent_intro: Optional[str] = None
     # Sections that could not be generated (they hold a placeholder); regenerate them via the stream endpoint
     incomplete_sections: List[str] = []
 

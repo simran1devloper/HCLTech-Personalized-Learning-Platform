@@ -52,11 +52,11 @@ async def test_server_slots_limit_parallelism():
     m = FakeModel(time_scale=0.002, server_slots=1, ttft_s=1.0, throughput_tps=1000.0)
     import time
     t0 = time.perf_counter()
-    await asyncio.gather(*[m(cg.SECTIONS[9], "p") for _ in range(4)])
+    await asyncio.gather(*[m(cg.SECTIONS[-1], "p") for _ in range(4)])
     serial = time.perf_counter() - t0
     m2 = FakeModel(time_scale=0.002, server_slots=4, ttft_s=1.0, throughput_tps=1000.0)
     t0 = time.perf_counter()
-    await asyncio.gather(*[m2(cg.SECTIONS[9], "p") for _ in range(4)])
+    await asyncio.gather(*[m2(cg.SECTIONS[-1], "p") for _ in range(4)])
     assert serial > 2.5 * (time.perf_counter() - t0)
 
 
@@ -85,10 +85,10 @@ async def test_repeat_request_is_served_from_cache_with_zero_model_calls(model):
 
 async def test_concurrent_and_restart_and_partial_scenarios_report_consistent_facts(model):
     con = await sc.concurrent_duplicates(model, k=3)
-    assert con["unique_sections_needed"] == 10 and con["model_calls"] >= 10
-    assert con["duplicate_calls"] == con["model_calls"] - 10 and 0 <= con["wasted_token_share"] < 1
+    assert con["unique_sections_needed"] == 9 and con["model_calls"] >= 9
+    assert con["duplicate_calls"] == con["model_calls"] - 9 and 0 <= con["wasted_token_share"] < 1
     rst = await sc.restart_survival(model)
-    assert rst["calls_before_restart"] == 10 and rst["completed_content_survives_restart"] == (rst["calls_after_restart"] == 0)
+    assert rst["calls_before_restart"] == 9 and rst["completed_content_survives_restart"] == (rst["calls_after_restart"] == 0)
     par = await sc.partial_failure(model)
     assert par["first_run_incomplete"] == ["flashcards"] and par["regeneration_only_failed_section"] is True
 
