@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectNoA11yViolations, register, uniqueEmail } from './helpers'
+import { expectNoA11yViolations, openGuide, pipeline, register, startQuiz, uniqueEmail } from './helpers'
 
 test.describe('authentication & navigation', () => {
   test('anonymous users are redirected to sign in and returned after login', async ({ page, request }) => {
@@ -117,20 +117,10 @@ test.describe('learning journey (real backend)', () => {
   })
 })
 
-test.describe('diagnostic study (sectioned generation)', () => {
+test.describe('study guide (sectioned generation)', () => {
   test('quiz → results → study material streams in section by section; failed sections regenerate on demand', async ({ page }) => {
-    await register(page); await page.goto('/study')
-    await page.getByLabel('Topic').fill('Python FLAKY decorators'); await page.getByRole('button', { name: 'Generate quiz' }).click()
-    // an unknown topic: the progress text reflects the real backend decision (bank miss -> generate -> validate)
-    const prog = page.getByRole('status', { name: 'Quiz preparation progress' })
-    await expect(prog).toContainText('Topic not found in question bank.'); await expect(prog).toContainText('Generating and validating questions…')
-    await expect(page.getByText('Fake question 1 about')).toBeVisible()
-    for (let i = 0; i < 10; i++) await page.locator('fieldset').nth(i).getByRole('radio', { name: 'Beta' }).check()    // options are shuffled per session: pick by text
-    await page.getByRole('button', { name: /Submit quiz/ }).click()
-    await expect(page.getByText('Result (graded by the server)')).toBeVisible(); await expect(page.getByText('10 / 10')).toBeVisible()
-    await page.getByRole('button', { name: 'Generate study material' }).click()
-    await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)                              // the workspace moves to its saved-session URL as soon as generation starts
-    const pipe = page.getByRole('region', { name: 'Study material pipeline' })
+    await register(page); await openGuide(page, 'Python FLAKY decorators', { complete: false })
+    const pipe = pipeline(page)
     await expect(pipe).toBeVisible(); await expect(pipe.getByText('Study Material Generation')).toBeVisible()
     await expect(page.getByText('Summary', { exact: false }).first()).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible()                  // first section shown while the others are written
@@ -144,18 +134,15 @@ test.describe('diagnostic study (sectioned generation)', () => {
     await page.getByRole('tab', { name: 'Deep Dive' }).click(); await expect(page.locator('.shiki').first()).toContainText('deep_dive')
     await expect(page.getByRole('tab', { name: 'Best practices' })).toHaveCount(0)
     await page.getByRole('tab', { name: 'Implementation Guide' }).click(); await expect(page.getByRole('heading', { name: 'practical_guide heading' })).toBeVisible()
-    await page.goto('/study'); await expect(page.getByRole('list', { name: 'Previous diagnostic sessions' }).getByRole('button', { name: 'Python FLAKY decorators', exact: true })).toBeVisible()   // saved to history
+    await page.goto('/history'); await expect(page.getByRole('heading', { name: 'Python FLAKY decorators' })).toBeVisible()   // saved to history
   })
 })
 
-test.describe('diagnostic quiz generation safety', () => {
+test.describe('quiz generation safety', () => {
   test('an unusable generated question is rejected and never shown or saved; generation recovers and the quiz still starts', async ({ page }) => {
-    await register(page); await page.goto('/study')
-    await page.getByLabel('Topic').fill('BADQUIZ pipelines'); await page.getByRole('button', { name: 'Generate quiz' }).click()
-    await expect(page.getByText('Fake question 1 about')).toBeVisible({ timeout: 30_000 })      // the fake model's first output is broken; the next batch is fine
-    await expect(page.locator('fieldset')).toHaveCount(10)
+    await register(page); await startQuiz(page, 'BADQUIZ pipelines')       // the fake model's first output is broken; the next batch is fine
+    await expect(page.getByRole('navigation', { name: 'Question navigation' }).getByRole('button')).toHaveCount(10)
     await expect(page.getByText('A broken question')).toHaveCount(0)                           // the invalid question never reached the learner
-    await expect(page.getByRole('alert')).toHaveCount(0)
   })
 })
 
@@ -176,10 +163,10 @@ test.describe('skill explorer', () => {
     await page.getByRole('button', { name: 'Graph', exact: true }).click(); await page.getByLabel('Filter by category').selectOption('')
     await page.goto('/skills?skill=fastapi'); await page.getByRole('button', { name: 'Take assessment' }).click(); await expect(page).toHaveURL(/\/assessments\?skill=FastAPI/)
   })
-  test('Start learning hands the skill and career to the Diagnostic Study', async ({ page }) => {
+  test('Start learning hands the skill and career to Assess & Learn', async ({ page }) => {
     await register(page); await page.goto('/skills?role=ai-engineer&skill=rag')
     await page.getByRole('button', { name: /^(Start|Continue) learning$/ }).click()
-    await expect(page).toHaveURL(/\/study\?.*skill=.*topic=RAG.*career=ai-engineer/); await expect(page.getByLabel('Topic')).toHaveValue('RAG')
+    await expect(page).toHaveURL(/\/assessments\?.*skill=.*topic=RAG.*career=ai-engineer/); await expect(page.getByLabel('Skill or topic')).toHaveValue('RAG')
     await expect(page.getByText('Learning a skill from the Skill Explorer')).toBeVisible()
   })
 })
@@ -276,7 +263,7 @@ test.describe('responsive & accessibility', () => {
     await register(page)
     for (const mode of ['light', 'dark']) {
       await page.evaluate((m) => { localStorage.setItem('learnai-theme', m); document.documentElement.classList.toggle('dark', m === 'dark') }, mode)
-      for (const [name, path] of [['dashboard', '/'], ['skills', '/skills'], ['roadmap', '/roadmap'], ['assessments', '/assessments'], ['analytics', '/analytics'], ['tutor', '/tutor'], ['study', '/study']]) {
+      for (const [name, path] of [['dashboard', '/'], ['skills', '/skills'], ['roadmap', '/roadmap'], ['assessments', '/assessments'], ['analytics', '/analytics'], ['tutor', '/tutor']]) {
         await page.goto(path); await expect(page.locator('main h1, main h2').first()).toBeVisible(); await page.waitForTimeout(400)
         await expectNoA11yViolations(page, `${name} (${mode})`)
       }

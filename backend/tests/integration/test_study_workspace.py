@@ -233,7 +233,7 @@ def test_knowledge_check_without_saved_questions_says_so_and_never_generates(cli
     sid = generate(client, topic="Obscure Unbanked Topic")[0][1]["session_id"]
     g = Gen(); get_container().bank.call = g
     d = client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={"round": 0}, headers=H()).json()
-    assert d["available"] is False and d["questions"] == [] and "no saved questions" in d["message"] and g.calls == 0
+    assert d["available"] is False and d["questions"] == [] and "not available" in d["message"] and g.calls == 0
 
 
 def test_knowledge_check_ownership_and_validation(client, model):

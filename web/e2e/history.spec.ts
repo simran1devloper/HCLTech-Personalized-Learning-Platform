@@ -1,17 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectNoA11yViolations, register } from './helpers'
-
-/** Generates a study guide through the real diagnostic flow (real backend, fake model server). */
-async function generateGuide(page: Page, topic: string) {
-  await page.goto('/study')
-  await page.getByLabel('Topic').fill(topic); await page.getByRole('button', { name: 'Generate quiz' }).click()
-  await expect(page.getByText('Fake question 1 about')).toBeVisible()
-  for (let i = 0; i < 10; i++) await page.locator('fieldset').nth(i).getByRole('radio', { name: 'Beta' }).check()
-  await page.getByRole('button', { name: /Submit quiz/ }).click()
-  await page.getByRole('button', { name: 'Generate study material' }).click()
-  await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)
-  await expect(page.getByRole('region', { name: 'Study material pipeline' }).getByText('Complete', { exact: true })).toBeVisible({ timeout: 40_000 })
-}
+import { expectNoA11yViolations, openGuide as generateGuide, register } from './helpers'
 
 test.describe('content history (persistent sessions)', () => {
   test('generated content is saved, survives reload / sign-out / sign-in, and reopens without regenerating', async ({ page }) => {
@@ -35,11 +23,11 @@ test.describe('content history (persistent sessions)', () => {
     await page.goto('/history'); await expect(card).toBeVisible()
 
     let streams = 0
-    page.on('request', (r) => { if (/generate-content|content-sessions\/.+\/(generate|regenerate|continue)|generate-quiz/.test(r.url())) streams++ })
+    page.on('request', (r) => { if (/content-sessions\/.+\/(generate|regenerate|continue)/.test(r.url())) streams++ })
     await card.getByRole('button', { name: 'Open' }).first().click()
-    await expect(page).toHaveURL(/\/history\/[0-9a-f-]+$/)
+    await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)
     await expect(page.getByRole('heading', { name: 'Python history decorators' })).toBeVisible()
-    await expect(page.getByLabel('Section status').getByText('Ready').first()).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Study material pipeline' })).toContainText('10 of 10 sections ready')
     await expect(page.getByText('Version 1')).toBeVisible()                              // persisted content rendered immediately
     await expectNoA11yViolations(page, 'saved session')
     await page.getByRole('tab', { name: 'Flashcards' }).click(); await expect(page.getByRole('group', { name: 'Flashcards' })).toBeVisible()
@@ -76,11 +64,11 @@ test.describe('content history (persistent sessions)', () => {
   test("another learner cannot open someone else's saved session", async ({ page, browser }) => {
     await register(page); await generateGuide(page, 'Private topic history')
     await page.goto('/history'); await page.getByRole('list', { name: 'Saved content' }).getByRole('button', { name: 'Open' }).first().click()
-    await expect(page).toHaveURL(/\/history\/[0-9a-f-]+$/)
+    await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)
     const url = page.url()
     const other = await browser.newContext(); const p2 = await other.newPage()
     await register(p2); await p2.goto(url)
-    await expect(p2.getByText('This content is no longer available')).toBeVisible()
+    await expect(p2.getByText('This study session no longer exists')).toBeVisible()
     await expect(p2.getByText('Private topic history')).toHaveCount(0)
     await other.close()
   })

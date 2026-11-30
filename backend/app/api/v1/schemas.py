@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 T = TypeVar("T")
 
@@ -48,8 +48,20 @@ class GoalIn(BaseModel):
 
 
 class AssessmentCreateIn(BaseModel):
-    skill: str = Field(min_length=1, max_length=80)
+    """Exactly one of ``skill`` (an existing skill) or ``topic`` (free text; an unknown topic is registered as a proposed skill)."""
+    skill: str | None = Field(None, min_length=1, max_length=80)
+    topic: str | None = Field(None, min_length=1, max_length=200)
     n_questions: int = Field(5, ge=1, le=20)
+
+    @model_validator(mode="after")
+    def _one_subject(self):
+        if (self.skill is None) == (self.topic is None):
+            raise ValueError("give either a skill or a topic")
+        return self
+
+
+class ContentIn(BaseModel):
+    type: Literal["focused", "guide"] = "focused"
 
 
 class QuestionOut(BaseModel):

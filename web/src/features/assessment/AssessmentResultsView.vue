@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowRight, CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-vue-next'
+import { ArrowRight, BookOpen, CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-vue-next'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -10,8 +10,8 @@ import { LEVEL_LABEL, LEVEL_TONE, conceptAccuracyOption, describeConcepts, forma
 import type { AssessmentResults } from '@/types/api'
 import { pct } from '@/utils/format'
 
-const props = defineProps<{ result: AssessmentResults; planLoading?: boolean; planError?: string | null; retaking?: boolean }>()
-const emit = defineEmits<{ plan: []; retake: []; openPlan: [] }>()
+const props = defineProps<{ result: AssessmentResults; planLoading?: boolean; guideLoading?: boolean; planError?: string | null; retaking?: boolean }>()
+const emit = defineEmits<{ plan: []; guide: []; retake: []; openPlan: [] }>()
 const gaps = computed(() => props.result.skill_gaps)
 const concepts = computed(() => props.result.concepts ?? [])
 const hasGaps = computed(() => !!gaps.value && (gaps.value.recommended_learning_order.length > 0 || (gaps.value.unknown_concepts.length > 0 && (gaps.value.overall_score ?? 0) < 70)))
@@ -36,6 +36,7 @@ const chosen = (r: { selected: unknown }, i: number) => (Array.isArray(r.selecte
         <div><dt class="text-xs text-muted-foreground">Time taken</dt><dd class="font-medium">{{ formatDuration(result.time_taken_seconds) }}</dd></div>
         <div><dt class="text-xs text-muted-foreground">Question mix</dt><dd class="font-medium capitalize">{{ result.difficulty_level ?? '—' }}</dd></div>
       </dl>
+      <p v-if="result.counted === false" class="mt-3 text-sm text-muted-foreground">This earlier study quiz does not count toward your skill level.</p>
       <p v-if="result.proficiency" class="mt-3 text-sm">Current proficiency: <strong class="tabular-nums">{{ result.proficiency.proficiency_score.toFixed(1) }} / 5</strong> · confidence {{ pct(result.proficiency.confidence_score) }} · {{ result.proficiency.evidence_count }} evidence item(s)
         <span class="text-xs text-muted-foreground">({{ result.proficiency.proficiency_version }})</span></p>
     </Card>
@@ -70,6 +71,7 @@ const chosen = (r: { selected: unknown }, i: number) => (Array.isArray(r.selecte
       <div class="flex flex-wrap gap-2">
         <Button v-if="result.learning_session_id" @click="emit('openPlan')"><ArrowRight /> Open my learning plan</Button>
         <Button v-else :disabled="!canPlan" :loading="planLoading" @click="emit('plan')"><Sparkles /> Generate My Personalized Learning Plan</Button>
+        <Button variant="outline" :loading="guideLoading" @click="emit('guide')"><BookOpen /> Full study guide</Button>
         <Button variant="outline" :loading="retaking" @click="emit('retake')"><RotateCcw /> Retake assessment</Button>
       </div>
     </Card>

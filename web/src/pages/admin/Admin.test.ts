@@ -26,7 +26,7 @@ describe('admin access in the browser', () => {
     return router.currentRoute.value.name
   }
   it('sends a learner away from every admin page', async () => {
-    for (const p of ['/admin/users', '/admin/performance', '/admin/skills', /* '/admin/questions', */ '/admin/audit']) expect(await visit(['learner'], p)).toBe('dashboard')
+    for (const p of ['/admin/users', '/admin/performance', '/admin/skills', '/admin/questions', '/admin/audit']) expect(await visit(['learner'], p)).toBe('dashboard')
   })
   it('lets a reviewer manage the catalogue but not people', async () => {
     expect(await visit(['learner', 'reviewer'], '/admin/skills')).toBe('admin-skills')
@@ -43,8 +43,8 @@ describe('admin access in the browser', () => {
   })
   it('lists menu entries by role and forgets roles on sign-out', async () => {
     expect(adminNav(null)).toEqual([]); expect(adminNav(['learner'])).toEqual([])
-    expect(adminNav(['reviewer']).map((n) => n.label)).toEqual(['Manage skills', 'Career roles' /* , 'Questions' */])
-    expect(adminNav(['admin']).length).toBe(5)   // 6 with the hidden Questions screen
+    expect(adminNav(['reviewer']).map((n) => n.label)).toEqual(['Manage skills', 'Career roles', 'Questions'])
+    expect(adminNav(['admin']).length).toBe(6)
     signIn(); setActivePinia(createPinia()); vi.spyOn(api.authApi, 'me').mockResolvedValue(me(['admin']))
     const s = useAuthStore(); await s.loadRoles(); expect(s.isAdmin).toBe(true); s.logout(); expect(s.roles).toBeNull()
   })

@@ -53,7 +53,7 @@ describe('restoring a saved session (refresh persistence)', () => {
     expect(wrapper.text()).toContain('10 of 10 sections ready'); expect(fetchSpy).not.toHaveBeenCalled()
   })
   it('contains nothing specific to any career: a different goal and topic render the same way', async () => {
-    const { spies, mount } = setup(); spies.get.mockResolvedValue(detail([], { topic: 'Kubernetes', context: { profile: { ...profile, career: { slug: 'cloud-engineer', title: 'Cloud Engineer' }, weak: [], strong: [] } } }))
+    const { spies, mount } = setup(); spies.get.mockResolvedValue(detail([], { topic: 'Kubernetes', title: 'Kubernetes', context: { profile: { ...profile, career: { slug: 'cloud-engineer', title: 'Cloud Engineer' }, weak: [], strong: [] } } }))
     const { wrapper } = await mount(); expect(wrapper.get('[data-test=career]').text()).toBe('Cloud Engineer'); expect(wrapper.text()).not.toMatch(/AI Engineer|Agentic/); expect(wrapper.text()).not.toContain('Extra depth')
     spies.get.mockResolvedValue(detail([], { context: { profile: { ...profile, career: null, weak: [], strong: [] } } }))
     const again = await (async () => { const m = await mountApp(StudyWorkspacePage, { route: '/study/learn/s1', global: { stubs: { MarkdownView: true } } }); await flushPromises(); await new Promise((r) => setTimeout(r, 30)); await flushPromises(); return m })()
@@ -77,13 +77,13 @@ describe('generation: only what is missing, only when asked', () => {
     const { wrapper } = await mount(); expect(wrapper.text()).toContain('10 of 10 sections ready'.replace('10 of', '9 of')); expect(fetchSpy).not.toHaveBeenCalled()    // nothing starts by itself
     await tab(wrapper, 'Deep Dive').trigger('click'); await flushPromises(); expect(wrapper.text()).toContain('This section has not been generated yet')
     await btn(wrapper, 'Generate this section').trigger('click'); await flushPromises()
-    const [url, init] = fetchSpy.mock.calls[0] as any; expect(url).toContain('/learning/generate-content/stream')
-    expect(JSON.parse(init.body)).toEqual({ topic: 'Agentic AI', level: 'Expert', score: 9, diagnostic_session_id: 'd1', session_id: 's1', sections: ['deep_dive'] })
+    const [url, init] = fetchSpy.mock.calls[0] as any; expect(url).toContain('/api/v1/content-sessions/s1/sections/deep_dive/generate')
+    expect(JSON.parse(init.body)).toEqual({})
   })
   it('Continue generating (monitor) requests only the missing sections', async () => {
     const { fetchSpy, mount } = setup({ missing: ['deep_dive', 'flashcards'] }); fetchSpy.mockResolvedValue(sseResponse([['done', { incomplete_sections: [] }]]))
     const { wrapper } = await mount(); await btn(wrapper, 'Continue generating').trigger('click'); await flushPromises()
-    expect(JSON.parse((fetchSpy.mock.calls[0] as any)[1].body).sections).toEqual(['deep_dive', 'flashcards'])
+    expect((fetchSpy.mock.calls[0] as any)[0]).toContain('/api/v1/content-sessions/s1/continue')      // the server writes only what is missing
   })
   it('a failed task shows its error and time in the expanded monitor; Retry sends only that section', async () => {
     const { fetchSpy, mount } = setup({ missing: ['flashcards'], failed: 'flashcards' }); fetchSpy.mockResolvedValue(sseResponse([['done', { incomplete_sections: [] }]]))
@@ -91,14 +91,19 @@ describe('generation: only what is missing, only when asked', () => {
     await wrapper.get('button[aria-label="Expand details"]').trigger('click'); const d = wrapper.get('[data-test=pipeline-details]').text()
     expect(d).toContain('Failed'); expect(d).toContain('section could not be generated'); expect(d).toContain('Completed · 3.0s · 200 tok')
     await wrapper.get('button[aria-label="Retry Flashcards"]').trigger('click'); await flushPromises()
-    expect(JSON.parse((fetchSpy.mock.calls[0] as any)[1].body).sections).toEqual(['flashcards'])
+    expect((fetchSpy.mock.calls[0] as any)[0]).toContain('/sections/flashcards/generate')
   })
-  it('a new topic starts one stream with the diagnostic link, then moves to the saved session URL; sections appear as they arrive', async () => {
-    const { fetchSpy, mount } = setup({ route: '/study/learn?topic=Rust&level=Beginner&score=3&diag=d9' })
-    fetchSpy.mockResolvedValue(sseResponse([['meta', { sections: ['summary'], session_id: 's9', stages: [{ id: 'section:summary', label: 'Write summary', status: 'pending' }] }], ['stage', { id: 'section:summary', label: 'Write summary', status: 'running' }], ['section', { name: 'summary', value: '## Rust', ok: true }], ['done', { incomplete_sections: [] }]]))
-    const { wrapper, router } = await mount()
-    expect(fetchSpy).toHaveBeenCalledTimes(1); expect(JSON.parse((fetchSpy.mock.calls[0] as any)[1].body)).toEqual({ topic: 'Rust', level: 'Beginner', score: 3, diagnostic_session_id: 'd9' })
-    await vi.waitFor(() => expect(router.currentRoute.value.params.id).toBe('s9'), { timeout: 3000 }); expect(router.currentRoute.value.name).toBe('study-learn'); expect(wrapper.text()).toContain('Rust')
+  it('arriving from "Generate" (?resume=1) writes what is missing exactly once, then forgets the instruction', async () => {
+    const { fetchSpy, mount } = setup({ missing: ['deep_dive'], route: '/study/learn/s1?resume=1' })
+    fetchSpy.mockResolvedValue(sseResponse([['meta', { sections: ['deep_dive'] }], ['section', { name: 'deep_dive', value: '## Deep', ok: true }], ['done', { incomplete_sections: [] }]]))
+    const { router } = await mount()
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    expect((fetchSpy.mock.calls[0] as any)[0]).toContain('/api/v1/content-sessions/s1/continue'); expect(router.currentRoute.value.query.resume).toBeUndefined()
+  })
+  it('?resume=1 does nothing when everything is written or another request is already writing', async () => {
+    let m = setup({ route: '/study/learn/s1?resume=1' }); await m.mount(); expect(m.fetchSpy).not.toHaveBeenCalled()
+    m = setup({ missing: ['deep_dive'], route: '/study/learn/s1?resume=1' }); m.spies.get.mockResolvedValue(detail(['deep_dive'], { active_jobs: [{} as never] }))
+    const { wrapper } = await m.mount(); expect(m.fetchSpy).not.toHaveBeenCalled(); expect(wrapper.text()).toContain('Generation is in progress')
   })
 })
 
@@ -203,5 +208,40 @@ describe('navigation, knowledge check and tutor', () => {
     expect(wrapper.get('aside').text()).toContain('Recommended Next'); expect(wrapper.get('aside').text()).toContain('Key Concepts')
     const nav = wrapper.get('nav[aria-label="Study sections"]'); expect(nav.classes()).toEqual(expect.arrayContaining(['sticky', 'top-14'])); expect(nav.get('[role=tablist]').classes()).toContain('overflow-x-auto')
     expect(wrapper.html()).toMatch(/lg:grid-cols-\[minmax\(0,1fr\)_17rem\]/)
+  })
+})
+
+describe('every saved session opens here', () => {
+  it('a learning plan shows its own sections and where it came from', async () => {
+    const m = setup()
+    m.spies.get.mockResolvedValue(detail([], { content_type: 'course', context: {}, metadata: { plan: { skill: 'Python', source_assessment_id: 'a1', recommended_concepts: ['Async'], overall_score: 40 } },
+      sections: [{ section_key: 'plan-overview', section_title: 'Your learning plan', status: 'COMPLETED', content_version: 1, has_content: true, updated_at: now }, { section_key: 'gap-async', section_title: 'Async', status: 'NOT_STARTED', content_version: 0, has_content: false, updated_at: now }] }))
+    m.spies.content.mockResolvedValue({ session_id: 's1', topic: 'Python', level: 'Beginner', incomplete_sections: ['gap-async'], sections: { 'plan-overview': 'Plan text' } })
+    const { wrapper } = await m.mount()
+    expect(wrapper.findAll('[role=tab]').map((t) => t.text())).toEqual(['Your learning plan', 'Async'])
+    const source = wrapper.get('[data-test=plan-source]'); expect(source.text()).toContain('Built from your Python quiz (40%). Targets: Async.'); expect(source.get('a').attributes('href')).toBe('/assessments/a1')
+    expect(m.fetchSpy).not.toHaveBeenCalled()
+  })
+  it('Regenerate asks for a new version of that section only; earlier versions can be restored', async () => {
+    const m = setup(); m.fetchSpy.mockResolvedValue(sseResponse([['done', { incomplete_sections: [] }]]))
+    vi.spyOn(api.historyApi, 'versions').mockResolvedValue({ items: [{ version: 2, active: true, created_at: now }, { version: 1, active: false, created_at: now }] as never })
+    const restore = vi.spyOn(api.historyApi, 'activateVersion').mockResolvedValue({} as never)
+    const { wrapper } = await m.mount()
+    await btn(wrapper, 'Regenerate').trigger('click'); await flushPromises()
+    expect((m.fetchSpy.mock.calls[0] as any)[0]).toContain('/sections/summary/regenerate')
+    await btn(wrapper, 'Versions').trigger('click'); await flushPromises()
+    const old = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Restore')
+    if (old) { old.click(); await flushPromises(); expect(restore).toHaveBeenCalledWith('s1', 'summary', 1) }
+  })
+  it('a follow-up question is added to the session and shown under Follow-ups', async () => {
+    const m = setup(); m.fetchSpy.mockResolvedValue(sseResponse([['done', { incomplete_sections: [] }]]))
+    const extra = { section_key: 'extra-1', section_title: 'About retries', status: 'COMPLETED' as const, content_version: 1, has_content: true, updated_at: now }
+    m.spies.get.mockResolvedValue(detail([], { sections: [...detail().sections, extra] }))
+    m.spies.content.mockResolvedValue({ ...contentOf(), sections: { ...contentOf().sections, 'extra-1': 'Retry with backoff.' } })
+    const { wrapper } = await m.mount()
+    expect(wrapper.findAll('[role=tab]')).toHaveLength(10)                 // follow-ups are not one of the guide's sections
+    await btn(wrapper, 'Follow-ups (1)').trigger('click'); await flushPromises(); expect(wrapper.text()).toContain('Retry with backoff.')
+    await wrapper.get('input[aria-label="Ask a follow-up"]').setValue('Explain idempotency'); await wrapper.get('[data-test=follow-up]').trigger('submit'); await flushPromises()
+    const [url, init] = m.fetchSpy.mock.calls[0] as any; expect(url).toContain('/continue'); expect(JSON.parse(init.body)).toEqual({ instruction: 'Explain idempotency' })
   })
 })

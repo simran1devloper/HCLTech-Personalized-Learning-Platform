@@ -134,14 +134,17 @@ def test_levels_follow_the_diagnostic_bands(client, gen):
         assert client.post(f"{D}/sessions/{sid}/submit", json={"answers": ans}, headers=H()).json()["result"]["level"] == level
 
 
-def test_diagnostic_and_assessment_histories_are_separate_and_the_diagnostic_adds_no_proficiency(client, gen):
+def test_earlier_diagnostic_quizzes_appear_in_history_but_never_count(client, gen):
     sid = start(client).json()["session_id"]
     ans = {qid: (s["correct"][0] if len(s["correct"]) == 1 else s["correct"]) for qid, s in key_of(sid).items()}
     client.post(f"{D}/sessions/{sid}/submit", json={"answers": ans}, headers=H())
-    assert client.get("/api/v1/assessments", headers=H()).json()["total"] == 0
-    assert client.get("/api/v1/proficiency", headers=H()).json()["items"] == []
     sid2 = start(client, hdr={"X-Idempotency-Key": "second"}).json()["session_id"]
-    assert client.post(f"/api/v1/assessments/{sid2}/submit", json={"answers": {}}, headers=H()).status_code == 409            # not submittable as a skill assessment
+    done = client.post(f"/api/v1/assessments/{sid2}/submit", json={"answers": {}}, headers=H())      # an open one can be finished on the merged screen
+    assert done.status_code == 200 and done.json()["counted"] is False and done.json()["proficiency"] is None
+    history = client.get("/api/v1/assessments", headers=H()).json()
+    assert history["total"] == 2 and {x["counted"] for x in history["items"]} == {False}
+    assert client.get("/api/v1/proficiency", headers=H()).json()["items"] == []
+    assert client.get("/api/v1/analytics/summary", headers=H()).json()["assessments_completed"] == 0
     a = client.post("/api/v1/assessments", json={"skill": "Python", "n_questions": 3}, headers=H()).json()
     assert client.get(f"{D}/sessions/{a['assessment_id']}", headers=H()).status_code == 404 and client.get(f"{D}/sessions", headers=H()).json()["total"] == 2
 

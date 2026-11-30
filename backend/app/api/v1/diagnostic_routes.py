@@ -21,7 +21,8 @@ from app.core.exceptions import ConflictError, NotFoundError
 from app.core.security import idempotency_key, rate_limited_user
 from app.observability.metrics import metrics
 
-router = APIRouter(prefix="/api/v1/diagnostic-study", tags=["diagnostic-study"])
+# Superseded by /api/v1/assessments ("Assess & Learn"). Kept until the merged flow is verified in production; the web app no longer calls it.
+router = APIRouter(prefix="/api/v1/diagnostic-study", tags=["diagnostic-study"], deprecated=True)
 C = Depends(get_container)
 U = Depends(rate_limited_user)
 Level = Literal["Beginner", "Intermediate", "Advanced", "Expert"]

@@ -78,7 +78,7 @@ export interface Assessment {
 }
 export interface AssessmentDetail {
   assessment_id: string; skill_id: string; skill: string; status: 'open' | 'completed'; started_at: string; questions: AssessmentQuestion[]
-  total_questions?: number; answered_questions?: number; answers?: Record<string, unknown>; learning_session_id?: string | null
+  total_questions?: number; answered_questions?: number; answers?: Record<string, unknown>; learning_session_id?: string | null; counted?: boolean
   requested?: number; generation_status?: GenerationStatus | null
 }
 export interface GradeResult { question_id: string; earned: number; correct: boolean; feedback: string; needs_review: boolean }
@@ -98,12 +98,12 @@ export interface ReviewItem {
 export interface AssessmentResults {
   assessment_id: string; status: string; skill_id: string; score: number | null; results: GradeResult[]; proficiency: Proficiency | null
   skill?: string; score_pct?: number | null; correct_count?: number; incorrect_count?: number; total_questions?: number; time_taken_seconds?: number
-  proficiency_level?: ConceptLevel; difficulty_level?: string | null; concepts?: ConceptResult[]; skill_gaps?: SkillGapReport; review?: ReviewItem[]
+  proficiency_level?: ConceptLevel; difficulty_level?: string | null; concepts?: ConceptResult[]; skill_gaps?: SkillGapReport; review?: ReviewItem[]; counted?: boolean
   learning_session_id?: string | null; already_submitted?: boolean
 }
 export interface BankSkill { skill_id: string; name: string; category: string; question_count: number; concepts: number; proficiency: number | null; assessed: boolean; est_seconds_per_question: number; recommended: boolean }
 export interface GenerationProgress { skill_id: string; state: 'idle' | 'running' | 'done' | 'stopped' | 'failed'; target: number; added: number; percent: number | null; stopped?: boolean }
-export interface AssessmentSummary { assessment_id: string; skill_id: string; skill: string; status: 'open' | 'completed'; started_at: string; completed_at: string | null; n_questions: number; score: number | null }
+export interface AssessmentSummary { assessment_id: string; skill_id: string; skill: string; status: 'open' | 'completed'; started_at: string; completed_at: string | null; n_questions: number; score: number | null; counted?: boolean }
 
 export type MilestoneStatus = 'pending' | 'in_progress' | 'completed' | 'skipped_mastered' | 'blocked' | 'superseded'
 export interface Milestone {

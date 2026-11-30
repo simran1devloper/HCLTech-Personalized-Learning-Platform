@@ -1,25 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import HistoryPage from './HistoryPage.vue'
-import HistorySessionPage from './HistorySessionPage.vue'
 import { mountApp, flushPromises } from '@/test-utils'
 import * as api from '@/services/api'
 import { ApiError } from '@/services/http'
 import { NAV } from '@/composables/useNav'
 import { sectionStatus, sessionStatus, progressText, contentTypeLabel } from '@/features/history/historyUi'
-import type { ContentSessionDetail, ContentSessionSummary } from '@/types/api'
+import type { ContentSessionSummary } from '@/types/api'
+import { createAppRouter } from '@/app/router'
+import { createMemoryHistory } from 'vue-router'
+import { createPinia, setActivePinia } from 'pinia'
 
 const now = new Date().toISOString()
 const item = (o: Partial<ContentSessionSummary> = {}): ContentSessionSummary => ({
   id: 's1', title: 'Machine Learning Fundamentals', description: 'Study guide for ML', topic: 'Machine Learning', content_type: 'study_guide', learning_level: 'Intermediate', language: 'en',
   status: 'active', total_sections: 9, completed_sections: 8, created_at: now, updated_at: now, last_accessed_at: null, archived_at: null, tags: ['ml'], ...o })
 const page = (items: ContentSessionSummary[]) => ({ items, total: items.length, offset: 0, limit: 12 })
-const stubs = { MarkdownView: { props: ['source'], template: '<div data-test="md">{{ source }}</div>' }, FlashcardDeck: { template: '<div data-test="cards" />' } }
-const KEYS = ['summary', 'key_concepts', 'deep_dive', 'real_world_applications', 'viva_voice', 'practical_guide', 'learning_roadmap', 'flashcards', 'recommendations']
-const detail = (o: Partial<ContentSessionDetail> = {}, missing: string[] = []): ContentSessionDetail => ({
-  ...item(), metadata: {}, active_jobs: [],
-  sections: KEYS.map((k) => ({ section_key: k, section_title: k, status: missing.includes(k) ? 'NOT_STARTED' : 'COMPLETED', content_version: missing.includes(k) ? 0 : 1, has_content: !missing.includes(k), updated_at: now })), ...o })
-const contentOf = (missing: string[] = []) => ({ session_id: 's1', topic: 'ML', level: 'Intermediate', incomplete_sections: missing,
-  sections: Object.fromEntries(KEYS.filter((k) => !missing.includes(k)).map((k) => [k, k === 'key_concepts' ? [{ term: 'Gradient', definition: 'slope' }] : k === 'flashcards' ? [{ question: 'q', answer: 'a' }] : `## ${k} saved text`])) })
 
 beforeEach(() => localStorage.setItem('learnai_token', 'test-token')) // the router guard only lets signed-in users reach these routes
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear() })
@@ -27,7 +22,7 @@ afterEach(() => { vi.restoreAllMocks(); localStorage.clear() })
 describe('navigation and helpers', () => {
   it('has a Content History entry between AI Tutor and Analytics', () => {
     const names = NAV.map((n) => n.label)
-    expect(names).toEqual(['Dashboard', 'Skill Explorer', 'Roadmap', 'Assessments', 'Diagnostic Study', 'AI Tutor', 'Content History', 'Analytics'])
+    expect(names).toEqual(['Dashboard', 'Skill Explorer', 'Roadmap', 'Assess & Learn', 'AI Tutor', 'Content History', 'Analytics'])
     expect(NAV.find((n) => n.name === 'history')?.icon).toBeTruthy()
   })
   it('labels statuses, progress and content types', () => {
@@ -77,43 +72,15 @@ describe('History list', () => {
   })
 })
 
-describe('Saved session', () => {
-  it('restores persisted content and section statuses without calling any generation endpoint', async () => {
-    vi.spyOn(api.historyApi, 'get').mockResolvedValue(detail({ status: 'completed', completed_sections: 9 }))
-    vi.spyOn(api.historyApi, 'content').mockResolvedValue(contentOf())
-    const fetchSpy = vi.fn(); vi.stubGlobal('fetch', fetchSpy)
-    const { wrapper } = await mountApp(HistorySessionPage, { route: '/history/s1', global: { stubs } })
-    await flushPromises()
-    expect(wrapper.text()).toContain('Machine Learning Fundamentals'); expect(wrapper.text()).toContain('summary saved text'); expect(wrapper.text()).toContain('Version 1')
-    expect(wrapper.find('[aria-label="Section status"]').text()).toContain('Ready')
-    expect(fetchSpy).not.toHaveBeenCalled()                                         // reopening never streams/generates
-  })
-  it('shows missing sections with an on-demand Generate action and does not generate by itself', async () => {
-    vi.spyOn(api.historyApi, 'get').mockResolvedValue(detail({ completed_sections: 8 }, ['deep_dive']))
-    vi.spyOn(api.historyApi, 'content').mockResolvedValue(contentOf(['deep_dive']))
-    const fetchSpy = vi.fn(); vi.stubGlobal('fetch', fetchSpy)
-    const { wrapper } = await mountApp(HistorySessionPage, { route: '/history/s1', global: { stubs } })
-    await flushPromises()
-    expect(wrapper.find('[aria-label="Section status"]').text()).toContain('Not generated'); expect(wrapper.text()).toContain('8/9 sections completed')
-    expect(wrapper.text()).toContain('Continue learning'); expect(fetchSpy).not.toHaveBeenCalled()
-  })
-  it('Continue learning resumes via the server and renders sections as they are persisted', async () => {
-    vi.spyOn(api.historyApi, 'get').mockResolvedValue(detail({ completed_sections: 8 }, ['deep_dive']))
-    vi.spyOn(api.historyApi, 'content').mockResolvedValue(contentOf(['deep_dive']))
-    const body = [['meta', { sections: ['deep_dive'], generating: ['deep_dive'] }], ['section', { name: 'deep_dive', value: '## brand new deep dive', ok: true }], ['done', { incomplete_sections: [] }]]
-      .map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('')
-    const f = vi.fn(async () => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(body)); c.close() } }), { status: 200 })); vi.stubGlobal('fetch', f)
-    const { wrapper } = await mountApp(HistorySessionPage, { route: '/history/s1', global: { stubs } })
-    await flushPromises()
-    await wrapper.findAll('button').find((b) => b.text().includes('Continue learning'))!.trigger('click'); await flushPromises()
-    expect((f.mock.calls[0] as any)[0]).toContain('/api/v1/content-sessions/s1/continue')
-    expect(JSON.parse((f.mock.calls[0] as any)[1].body)).toEqual({})
-  })
-  it('a deleted or foreign session is a clear not-available state, not a crash', async () => {
-    vi.spyOn(api.historyApi, 'get').mockRejectedValue(new ApiError('content session not found', 404, 'not_found'))
-    vi.spyOn(api.historyApi, 'content').mockRejectedValue(new ApiError('content session not found', 404, 'not_found'))
-    const { wrapper } = await mountApp(HistorySessionPage, { route: '/history/gone', global: { stubs } })
-    await flushPromises(); await new Promise((r) => setTimeout(r, 20)); await flushPromises()
-    expect(wrapper.text()).toContain('This content is no longer available')
+describe('old addresses', () => {
+  async function go(path: string) { setActivePinia(createPinia()); const r = createAppRouter(createMemoryHistory()); await r.push(path); return r.currentRoute.value }
+  it('saved content and Diagnostic Study links land on the merged screens, keeping what they carried', async () => {
+    let r = await go('/history/s1?resume=1'); expect([r.name, r.params.id, r.query.resume]).toEqual(['study-learn', 's1', '1'])
+    r = await go('/study'); expect(r.name).toBe('assessments')
+    r = await go('/study?topic=Rust'); expect([r.name, r.query.topic]).toEqual(['assessments', 'Rust'])
+    r = await go('/study?skill=sk-1&topic=RAG&career=ai-engineer&intent=learn'); expect(r.query).toMatchObject({ skill: 'sk-1', intent: 'learn', career: 'ai-engineer' })
+    r = await go('/study?session=old1'); expect([r.name, r.params.id]).toEqual(['assessment-run', 'old1'])
+    r = await go('/study/learn?topic=Rust&level=Beginner&score=3'); expect([r.name, r.query.topic]).toEqual(['assessments', 'Rust'])
+    r = await go('/study/learn/s9?s=summary'); expect([r.name, r.params.id]).toEqual(['study-learn', 's9'])
   })
 })

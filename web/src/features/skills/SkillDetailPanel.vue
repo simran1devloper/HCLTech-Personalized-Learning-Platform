@@ -118,7 +118,7 @@ const safeUrl = (u: unknown) => (typeof u === 'string' && /^https?:\/\//i.test(u
         <section v-if="detail.learning_history.length" aria-label="Learning history">
           <h3 class="mb-1.5 text-xs font-semibold uppercase text-muted-foreground">Learning history</h3>
           <ul class="space-y-1"><li v-for="h in detail.learning_history" :key="h.session_id" class="flex items-center justify-between gap-2 text-xs">
-            <RouterLink :to="{ name: 'history-session', params: { id: h.session_id } }" class="truncate hover:underline">{{ h.title }}</RouterLink>
+            <RouterLink :to="{ name: 'study-learn', params: { id: h.session_id } }" class="truncate hover:underline">{{ h.title }}</RouterLink>
             <span class="shrink-0 tabular-nums text-muted-foreground">{{ h.completed_sections }}/{{ h.total_sections }} sections</span></li></ul>
         </section>
         <section v-if="detail.related.length" aria-label="Related skills">

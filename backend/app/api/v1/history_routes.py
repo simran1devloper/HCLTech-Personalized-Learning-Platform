@@ -17,11 +17,13 @@ from pydantic import BaseModel, Field, field_validator
 from app.api.v1.schemas import Page
 from app.core.container import Container, get_container
 from app.core.exceptions import NotFoundError, ValidationFailure
-from app.core.security import rate_limited_user
+from app.core.config import get_settings
+from app.core.security import limit, rate_limited_user
 from app.infrastructure.database.content_history_store import CONTENT_TYPES, FILTERS, SORTS
 from app.observability.metrics import metrics
 from services import content_generation as cg
 from services import learning_plan as lp
+from services import personalization as pz
 from services import session_generation as sg
 from services.pipeline import with_heartbeats
 
@@ -287,25 +289,36 @@ def _core_key(session: dict, key: str) -> str:
 
 def _run(c: Container, user: str, s: dict, **kw):
     """Plan sessions generate through the learning-plan pipeline; every other session through the standard guide pipeline."""
-    return lp.stream_plan(_store(c), user, s, **kw) if _plan(s) else sg.stream_session(_store(c), user, s, **kw)
+    if _plan(s):
+        return lp.stream_plan(_store(c), user, s, **kw)
+    saved = (s.get("context") or {}).get("profile")
+    if saved:   # personalise as the session was set up: the career goal and the quiz it came from
+        kw["profile"] = pz.build_profile(c, user, sg.request_of(s)[1], saved.get("diagnostic_session_id"))
+    return sg.stream_session(_store(c), user, s, **kw)
+
+
+def _generating_user(user: str = U) -> str:
+    """Routes that may call the AI model, which costs money."""
+    limit("generation", f"{user}:content", get_settings().GENERATION_RATE_LIMIT_PER_MINUTE)
+    return user
 
 
 @router.post("/{session_id}/sections/{section_key}/generate")
-async def generate_section(session_id: str, section_key: str, user: str = U, c: Container = C):
+async def generate_section(session_id: str, section_key: str, user: str = Depends(_generating_user), c: Container = C):
     """Generates the section only if it is missing; a completed section is streamed back from the database (no model call)."""
     s = _session_or_404(c, user, session_id)
     return _stream(_run(c, user, s, only=[_core_key(s, section_key)]))
 
 
 @router.post("/{session_id}/sections/{section_key}/regenerate")
-async def regenerate_section(session_id: str, section_key: str, user: str = U, c: Container = C):
+async def regenerate_section(session_id: str, section_key: str, user: str = Depends(_generating_user), c: Container = C):
     """A new *version* of this one section. The previous version stays available and active until the new one completes and validates."""
     s = _session_or_404(c, user, session_id)
     return _stream(_run(c, user, s, only=[_core_key(s, section_key)], force=True))
 
 
 @router.post("/{session_id}/continue")
-async def continue_session(session_id: str, body: ContinueIn | None = None, user: str = U, c: Container = C):
+async def continue_session(session_id: str, body: ContinueIn | None = None, user: str = Depends(_generating_user), c: Container = C):
     """No instruction: resume — generate only what is missing. With an instruction: attach a new follow-up section to this session."""
     s = _session_or_404(c, user, session_id)
     if body and body.instruction:

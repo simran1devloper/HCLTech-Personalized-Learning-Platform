@@ -3,7 +3,6 @@ import { postSse } from '@/services/sse'
 import { ApiError } from '@/services/http'
 import { usePipeline } from '@/features/pipeline/usePipeline'
 import { applyChunk, type PartialSection } from '@/features/content/partial'
-import type { LegacyContent } from '@/types/api'
 
 export const SECTION_LABELS: Record<string, string> = {
   summary: 'Summary', key_concepts: 'Key concepts', deep_dive: 'Deep dive', real_world_applications: 'Real-world',
@@ -34,14 +33,15 @@ export function useContentStream() {
   }
   onScopeDispose(stop)
 
-  async function run(body: { topic: string; level: string; score: number; session_id?: string; new_session?: boolean; diagnostic_session_id?: string }, only?: string[]): Promise<boolean> {
+  /** `path` is one of the saved session's generation endpoints; `only` names the sections of a single-section request. */
+  async function run(path: string, body: unknown = {}, only?: string[]): Promise<boolean> {
     stop()
     for (const k of Object.keys(partial)) delete partial[k]
     if (!only) { for (const k of Object.keys(sections)) delete sections[k]; failed.value = []; skipped.value = []; cached.value = false; sessionId.value = null }
     error.value = null; running.value = true; ctrl = new AbortController(); pipeline.begin()
     let done = false
     try {
-      await postSse('/learning/generate-content/stream', only ? { ...body, sections: only } : body, {
+      await postSse(path, body, {
         signal: ctrl.signal,
         onEvent: ({ event, data }) => {
           if (event === 'meta') { if (data.session_id) sessionId.value = data.session_id; if (data.stages) pipeline.setPlan(data.stages); total.value = only ? total.value || 10 : data.total; pending.value = [...data.sections]; cached.value = !!data.cached }
@@ -53,7 +53,7 @@ export function useContentStream() {
             pending.value = pending.value.filter((n) => n !== data.name)
             failed.value = data.ok ? failed.value.filter((n) => n !== data.name) : [...new Set([...failed.value, data.name])]
             skipped.value = data.skipped ? [...new Set([...skipped.value, data.name])] : skipped.value.filter((n) => n !== data.name)
-          } else if (event === 'done') { done = true; if (data.content) Object.assign(sections, pickSections(data.content)) }
+          } else if (event === 'done') done = true
           else if (event === 'error') error.value = data.message
         },
       })
@@ -73,10 +73,4 @@ export function useContentStream() {
 
   const completed = () => Object.keys(sections).filter((k) => !failed.value.includes(k)).length
   return { sections, partial, failed, skipped, pending, total, running, cached, error, sessionId, run, stop, completed, pipeline }
-}
-
-function pickSections(c: LegacyContent): Record<string, unknown> {
-  const { topic: _t, level: _l, ...rest } = c as unknown as Record<string, unknown>
-  delete rest.incomplete_sections
-  return rest
 }

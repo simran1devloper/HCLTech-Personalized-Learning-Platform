@@ -11,7 +11,7 @@ import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 
 from app.core.exceptions import ConflictError
-from app.domains.assessments.analysis import slug
+from app.domains.assessments.analysis import CONTENT_LEVEL, slug
 from app.infrastructure.database.content_history_store import ContentHistoryStore
 from app.observability.metrics import metrics
 from services import content_generation as cg
@@ -20,7 +20,6 @@ from services import session_generation as sg
 log = logging.getLogger("learning_plan")
 MAX_GAP_SECTIONS = 6
 UNKNOWN_PLAN_BELOW = 70.0
-LEVEL_FOR = {"strong": "Expert", "good": "Intermediate", "developing": "Intermediate", "needs_improvement": "Beginner", "unknown": "Intermediate"}
 
 
 def build_plan(report: dict, attempt_id: str) -> dict:
@@ -50,7 +49,7 @@ def build_plan(report: dict, attempt_id: str) -> dict:
                          "priority": "critical" if k in report["critical_gaps"] else "high" if order else "stretch" if stretch else "verify"})
     sections.append({"key": "plan-practice", "title": "Practice and knowledge check", "kind": "practice"})
     objective = "Apply {k} in {skill} to advanced problems and explain the trade-offs" if stretch else "Explain {k} in {skill} and apply it to a realistic task"
-    return {"focus": focus, "source_assessment_id": attempt_id, "target_skill_id": report["skill_id"], "skill": skill, "level": LEVEL_FOR.get(report["overall_level"], "Intermediate"),
+    return {"focus": focus, "source_assessment_id": attempt_id, "target_skill_id": report["skill_id"], "skill": skill, "level": CONTENT_LEVEL.get(report["overall_level"], "Intermediate"),
             "identified_skill_gaps": order, "critical_gaps": report["critical_gaps"], "unverified_concepts": unknown, "strong_concepts": report["strong_concepts"],
             "recommended_concepts": targets, "overall_score": report["overall_score"],
             "learning_objectives": [objective.format(k=k, skill=skill) for k in targets], "sections": sections}
@@ -129,6 +128,8 @@ async def stream_plan(store: ContentHistoryStore, user_id: str, session: dict, *
             else:
                 waiting.append(k)
         if claimed:
+            for k in claimed:
+                yield sg._stage(f"section:{k}", secs[k]["title"], "running")
             beat = asyncio.create_task(sg._heartbeats(store, claimed))
             q: asyncio.Queue = asyncio.Queue()
             sem = asyncio.Semaphore(max(1, concurrency or cg.effective_concurrency()))
@@ -160,12 +161,14 @@ async def stream_plan(store: ContentHistoryStore, user_id: str, session: dict, *
                         if jid:
                             await sg._t(store.append_event, jid, "section_completed", {"section": k})
                             await sg._t(store.finish_job, jid, "COMPLETED", worker=sg.WORKER_ID)
+                        yield sg._stage(f"section:{k}", secs[k]["title"], "done", tokens_in=res.tokens_in or None, tokens_out=res.tokens_out or None)
                         yield {"event": "section", "data": {"name": k, "value": value, "ok": True, "reused": False, "version": meta["content_version"] if meta else None}}
                     else:
                         failed.append(k)
                         if jid:
                             await sg._t(store.append_event, jid, "section_failed", {"section": k})
                             await sg._t(store.finish_job, jid, "FAILED", worker=sg.WORKER_ID, error_code="generation_failed", error_message="section could not be generated")
+                        yield sg._stage(f"section:{k}", secs[k]["title"], "failed", detail="Could not be written. Can be regenerated.")
                         yield {"event": "section", "data": {"name": k, "value": None, "ok": False}}
             finally:
                 for t in tasks:

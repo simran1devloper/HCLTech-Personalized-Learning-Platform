@@ -28,7 +28,8 @@ def build_profile(c, user_id: str, level: str, diagnostic_session_id: str | None
             p["career"] = {"slug": role.slug, "title": role.title}
     if diagnostic_session_id:
         a = c.assessments.attempt_row(user_id, diagnostic_session_id)
-        if a and a.get("kind") == "diagnostic" and a["status"] == "completed":
+        # any completed quiz the learner took (knowledge checks cover single sections and are left out)
+        if a and a.get("kind") in ("assessment", "diagnostic") and a["status"] == "completed":
             rows = c.assessments.concept_results(diagnostic_session_id)
             p["weak"] = [r["concept"] for r in rows if r["proficiency_level"] == "needs_improvement"][:MAX_LISTED]
             p["strong"] = [r["concept"] for r in rows if r["proficiency_level"] in ("strong", "good")][:MAX_LISTED]

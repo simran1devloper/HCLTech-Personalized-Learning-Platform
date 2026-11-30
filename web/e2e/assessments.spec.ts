@@ -6,7 +6,7 @@ const startBtn = (page: Page) => page.getByRole('button', { name: 'Start', exact
 test.describe('assessment: Start button → quiz → results → skill gaps → personalized plan', () => {
   test('Start creates a persisted attempt with the chosen skill and question count and opens the quiz with its questions', async ({ page }) => {
     await register(page); await page.goto('/assessments')
-    await expect(page.getByText(/Ready: \d+ validated questions/)).toBeVisible()          // availability indicator from the bank
+    await page.getByLabel('Skill or topic').fill('Python')
     await expect(page.getByText('Not assessed yet')).toBeVisible()
     const sent = page.waitForRequest((r) => r.method() === 'POST' && /\/api\/v1\/assessments$/.test(r.url()))
     await startBtn(page).click()
@@ -21,12 +21,10 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
     await expectNoA11yViolations(page, 'quiz')
   })
 
-  test('the skill search, recommendations and question count feed the request; double-click starts exactly one assessment', async ({ page }) => {
+  test('the typed skill, recommendations and question count feed the request; double-click starts exactly one assessment', async ({ page }) => {
     await register(page); await page.goto('/assessments')
     await expect(page.getByText('Recommended', { exact: true })).toBeVisible()                // recommended skills are offered as one-click chips
-    await page.getByPlaceholder('Search skills…').fill('postgres')
-    const skillSelect = page.getByRole('combobox', { name: /^Skill/ })
-    await expect(skillSelect.locator('option')).toHaveCount(1)                                // the search narrows the list
+    await page.getByLabel('Skill or topic').fill('PostgreSQL')
     await page.getByLabel('Questions').selectOption('5')
     const posts: string[] = []
     page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/v1\/assessments$/.test(r.url())) posts.push(r.postData() ?? '') })
@@ -38,7 +36,7 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
   })
 
   test('a failing Start is never silent: an inline message appears, the page stays usable, and Try again works', async ({ page }) => {
-    await register(page); await page.goto('/assessments')
+    await register(page); await page.goto('/assessments?skill=Python')
     let calls = 0
     await page.route('**/api/v1/assessments', async (route) => {
       if (route.request().method() !== 'POST') return route.continue()
@@ -48,16 +46,16 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
     })
     await startBtn(page).click()
     const alert = page.getByRole('alert').filter({ hasText: 'could not be prepared right now' })
-    await expect(alert).toBeVisible(); await expect(page).toHaveURL(/\/assessments$/)
+    await expect(alert).toBeVisible(); await expect(page).toHaveURL(/\/assessments\?skill=Python$/)
     await alert.getByRole('button', { name: 'Try again' }).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)
-    await page.goto('/assessments')                                                          // network failure message
+    await page.goto('/assessments?skill=Python')                                                          // network failure message
     await page.route('**/api/v1/assessments', (r) => (r.request().method() === 'POST' ? r.abort('connectionfailed') : r.continue()))
     await startBtn(page).click(); await expect(page.getByRole('alert').filter({ hasText: 'Could not reach the server' })).toBeVisible()
   })
 
   test('answers autosave to the server and survive a refresh even when this browser has no local copy', async ({ page }) => {
-    await register(page); await page.goto('/assessments'); await page.getByLabel('Questions').selectOption('5'); await startBtn(page).click()
+    await register(page); await page.goto('/assessments?skill=Python'); await page.getByLabel('Questions').selectOption('5'); await startBtn(page).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)
     const saved = () => page.waitForResponse((r) => r.request().method() === 'PUT' && /\/answers$/.test(r.url()) && r.ok())   // wait for the server to confirm each save
     let wait = saved(); await page.locator('fieldset input').nth(2).check(); await wait
@@ -71,7 +69,7 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
   })
 
   test('submit asks for confirmation, then shows score, concept chart, skill gaps and the plan CTA; the CTA creates a linked plan and generates it', async ({ page }) => {
-    await register(page); await page.goto('/assessments'); await startBtn(page).click()
+    await register(page); await page.goto('/assessments?skill=Python'); await startBtn(page).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)
     const attemptUrl = page.url()
     await page.getByRole('button', { name: 'Submit now' }).click()
@@ -91,14 +89,14 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
     await expectNoA11yViolations(page, 'assessment results')
 
     await page.getByRole('button', { name: 'Generate My Personalized Learning Plan' }).click()
-    await expect(page).toHaveURL(/\/history\/[0-9a-f-]+/)
-    await expect(page.getByText(/Built from your Python assessment/)).toBeVisible()
-    await expect(page.getByRole('link', { name: 'View assessment results' })).toBeVisible()
-    await expect(page.getByLabel('Section status').getByText('Ready').first()).toBeVisible({ timeout: 30_000 })   // sections stream in and are persisted
+    await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)
+    await expect(page.getByText(/Built from your Python quiz/)).toBeVisible()
+    await expect(page.getByRole('link', { name: 'View quiz results' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Study material pipeline' }).getByText('Complete', { exact: true })).toBeVisible({ timeout: 30_000 })   // sections stream in and are persisted
     await expect(page.getByRole('tab', { name: 'Your learning plan' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Practice and knowledge check' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'Key concepts' })).toHaveCount(0)             // not the generic course tabs
-    await expect(page.getByText('10/10 sections completed')).toHaveCount(0)
+    await expectNoA11yViolations(page, 'learning plan in the workspace')
 
     await page.goto(attemptUrl)                                                              // the attempt now points at its plan; CTA becomes "Open"
     await expect(page.getByRole('button', { name: 'Open my learning plan' })).toBeVisible(); await expect(page.getByRole('button', { name: 'Generate My Personalized Learning Plan' })).toHaveCount(0)
@@ -107,19 +105,19 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
   })
 
   test('history shows Resume for an open attempt and Review for a submitted one', async ({ page }) => {
-    await register(page); await page.goto('/assessments'); await page.getByLabel('Questions').selectOption('3'); await startBtn(page).click()
+    await register(page); await page.goto('/assessments?skill=Python'); await page.getByLabel('Questions').selectOption('3'); await startBtn(page).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)
-    await page.goto('/assessments')
+    await page.goto('/assessments?skill=Python')
     const row = page.getByRole('row', { name: /Python/ }); await expect(row).toContainText('In progress'); await row.getByRole('link', { name: /Resume/ }).click()
     await expect(page.getByText('0 of 3 answered')).toBeVisible()
     await page.getByRole('button', { name: 'Submit now' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Submit anyway' }).click()
     await expect(page.getByText('Score (computed by the backend)')).toBeVisible()
-    await page.goto('/assessments'); const done = page.getByRole('row', { name: /Python.*Completed/ }); await expect(done).toBeVisible()
+    await page.goto('/assessments?skill=Python'); const done = page.getByRole('row', { name: /Python.*Completed/ }); await expect(done).toBeVisible()
     await done.getByRole('link', { name: /Review/ }).click(); await expect(page.getByRole('heading', { name: 'Review answers' })).toBeVisible()
   })
 
   test("another learner cannot open someone else's attempt", async ({ page, browser }) => {
-    await register(page); await page.goto('/assessments'); await startBtn(page).click()
+    await register(page); await page.goto('/assessments?skill=Python'); await startBtn(page).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/); const url = page.url()
     const other = await browser.newContext(); const p2 = await other.newPage(); await register(p2); await p2.goto(url)
     await expect(p2.getByRole('alert')).toContainText(/not found/i); await other.close()

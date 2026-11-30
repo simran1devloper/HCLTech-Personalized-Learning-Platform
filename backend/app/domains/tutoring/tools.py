@@ -100,8 +100,8 @@ def get_assessment_results(c: Container, user: str, a: AssessmentArgs, _key: str
         row = next((d for d in diag if d["status"] == "completed" and d["score"] is not None), None)
         if not row:
             return result("assessment", "Assessment results", {}, link="/assessments", link_label="Take an assessment", empty="No completed assessment was found.")
-        return result("assessment", f"Latest diagnostic study: {row['topic']}", {"score_pct": row["score"], "correct_count": row["correct_answers"], "total_questions": row["total_questions"],
-                      "concepts": [], "diagnostic": True}, link=f"/study?session={row['attempt_id']}", link_label="Open the session")
+        return result("assessment", f"Earlier study quiz (not counted): {row['topic']}", {"score_pct": row["score"], "correct_count": row["correct_answers"], "total_questions": row["total_questions"],
+                      "concepts": [], "diagnostic": True}, link=f"/assessments/{row['attempt_id']}", link_label="Review answers")
     row = c.assessments.attempt_row(user, done[0].attempt_id)
     r = _results(c, user, row)
     concepts = [{"concept": x["concept"], "accuracy": x["accuracy"], "gap": x.get("identified_gap", False)} for x in r["concepts"]][:10]
@@ -143,14 +143,14 @@ async def create_quiz(c: Container, user: str, a: QuizArgs, key: str) -> dict:
 
 def get_learning_history(c: Container, user: str, _a: NoArgs, _key: str) -> dict:
     sessions, total = c.history.list_sessions(user, limit=6)
-    items = [{"title": s["title"], "completed": s["completed_sections"], "sections": s["total_sections"], "link": f"/history/{s['id']}"} for s in sessions]
+    items = [{"title": s["title"], "completed": s["completed_sections"], "sections": s["total_sections"], "link": f"/study/learn/{s['id']}"} for s in sessions]
     return result("history", "Your saved study material", {"items": items, "total": total}, link="/history", link_label="Open Content History",
                   empty=None if items else "No saved study material was found.")
 
 
 def open_study_material(c: Container, user: str, a: StudyArgs, _key: str) -> dict:
     from urllib.parse import quote
-    return result("study_link", f"Study guide: {a.topic}", {"topic": a.topic}, link=f"/study?topic={quote(a.topic)}", link_label="Open Diagnostic Study")
+    return result("study_link", f"Study guide: {a.topic}", {"topic": a.topic}, link=f"/assessments?topic={quote(a.topic)}", link_label="Open Assess & Learn")
 
 
 @dataclass(frozen=True)
@@ -168,9 +168,9 @@ TOOLS: dict[str, Tool] = {t.name: t for t in [
     Tool("get_assessment_results", "Read your latest assessment or diagnostic result", AssessmentArgs, get_assessment_results),
     Tool("get_roadmap", "Read your current roadmap", NoArgs, get_roadmap),
     Tool("generate_roadmap", "Create a new learning roadmap", RoadmapArgs, generate_roadmap, requires_confirmation=True),
-    Tool("create_quiz", "Create an assessment from the question bank", QuizArgs, create_quiz, requires_confirmation=True),
+    Tool("create_quiz", "Create a quiz on a skill", QuizArgs, create_quiz, requires_confirmation=True),
     Tool("get_learning_history", "List your saved study material", NoArgs, get_learning_history),
-    Tool("open_study_material", "Link to Diagnostic Study with the topic filled in", StudyArgs, open_study_material),
+    Tool("open_study_material", "Link to Assess & Learn with the topic filled in", StudyArgs, open_study_material),
 ]}
 GATE = ToolGate("tutor", set(TOOLS))
 
@@ -232,7 +232,7 @@ def plan(c: Container, user: str, cls: Classification, message: str, *, career: 
         n = min(20, max(3, int(m.group(1)))) if m else 5
         skill = c.registry.repo.get(cls.skill_id)
         return Plan(name, {"skill_id": skill.skill_id, "n_questions": n},
-                    confirm_text=f"I can create a **{n}-question {skill.name} quiz** from the LearnAI question bank. Confirm below to start it, "
+                    confirm_text=f"I can create a **{n}-question {skill.name} quiz**. Confirm below to start it, "
                                  "or ask me to *quiz you one question at a time* to practise here instead.")
     if name == "get_assessment_results":
         return Plan(name, {"skill_id": cls.skill_id})
@@ -241,7 +241,7 @@ def plan(c: Container, user: str, cls: Classification, message: str, *, career: 
         if not topic:
             return Plan()
         return Plan(name, {"topic": topic[:80]},
-                    reply=f"Study guides are generated in **Diagnostic Study**, where they are saved to your Content History. Use the card below to start one on **{topic[:80]}**.")
+                    reply=f"Study guides are created in **Assess & Learn** after a short quiz, and saved to your Content History. Use the card below to start one on **{topic[:80]}**.")
     return Plan(name, {})
 
 

@@ -6,7 +6,7 @@ import type { Assessment, GenerationEvent, GenerationQuestion, GenerationState, 
 
 const TERMINAL: GenerationStatus[] = ['completed', 'failed', 'cancelled']
 export const STAGE_LABELS: Record<string, string> = {
-  checking_bank: 'Checking the question bank', generating: 'Generating missing questions', validating: 'Validating a question', saving: 'Saving a question',
+  checking_bank: 'Preparing questions', generating: 'Writing questions', validating: 'Validating a question', saving: 'Saving a question',
   finalizing: 'Finishing up', completed: 'Done', error: 'Stopped', cancelled: 'Stopped',
 }
 

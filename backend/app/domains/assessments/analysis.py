@@ -26,6 +26,14 @@ def overall_level(score_pct: float) -> str:
     return level_for(score_pct / 100, MIN_ITEMS)
 
 
+# The study-content generator writes for three levels; this is the only place the four bands are converted to them.
+CONTENT_LEVEL = {"strong": "Expert", "good": "Intermediate", "developing": "Intermediate", "needs_improvement": "Beginner", "unknown": "Intermediate"}
+
+
+def content_level(score_pct: float) -> str:
+    return CONTENT_LEVEL[overall_level(score_pct)]
+
+
 def slug(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:60] or "concept"
 

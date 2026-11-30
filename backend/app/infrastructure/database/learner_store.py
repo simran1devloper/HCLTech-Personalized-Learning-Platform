@@ -25,6 +25,7 @@ class Attempt:
     status: str = "open"  # open | completed
     completed_at: datetime | None = None
     results: list[dict] = field(default_factory=list)
+    kind: str = "assessment"  # assessment (counts toward skill level) | diagnostic (earlier Diagnostic Study) | knowledge_check
 
 
 class LearnerStore:
@@ -87,7 +88,7 @@ class LearnerStore:
         m = r._mapping
         return Attempt(attempt_id=m["attempt_id"], learner_id=m["learner_id"], skill_id=m["skill_id"], question_ids=json.loads(m["question_ids"]),
                        started_at=datetime.fromisoformat(m["started_at"]), status=m["status"], results=json.loads(m["results"]),
-                       completed_at=datetime.fromisoformat(m["completed_at"]) if m["completed_at"] else None)
+                       completed_at=datetime.fromisoformat(m["completed_at"]) if m["completed_at"] else None, kind=m["kind"])
 
     def get_attempt(self, learner_id: str, attempt_id: str) -> Attempt | None:
         t = T.assessment_attempts
@@ -95,11 +96,12 @@ class LearnerStore:
             r = c.execute(select(t).where(t.c.attempt_id == attempt_id, t.c.learner_id == learner_id)).first()
         return self._attempt(r) if r else None
 
-    def list_attempts(self, learner_id: str, limit: int = 100, offset: int = 0, kind: str = "assessment") -> tuple[list[Attempt], int]:
-        """Assessment history. Diagnostic Study sessions share the table but are a separate experience (kind='diagnostic'), so they are excluded here."""
+    def list_attempts(self, learner_id: str, limit: int = 100, offset: int = 0, kind: str | tuple[str, ...] = "assessment") -> tuple[list[Attempt], int]:
+        """Quiz history of the given kind(s). The default is the quizzes that count toward skill level, which analytics are built on."""
         t = T.assessment_attempts
         # an attempt still being generated, or one that ended with nothing saved, is not history yet
-        shown = (t.c.learner_id == learner_id) & (t.c.kind == kind) & (t.c.generation_status.is_(None) | ((t.c.generation_status != "generating") & (t.c.total_questions > 0)))
+        kinds = (kind,) if isinstance(kind, str) else kind
+        shown = (t.c.learner_id == learner_id) & t.c.kind.in_(kinds) & (t.c.generation_status.is_(None) | ((t.c.generation_status != "generating") & (t.c.total_questions > 0)))
         with self.db.begin() as c:
             total = c.execute(select(func.count()).select_from(t).where(shown)).scalar_one()
             rows = c.execute(select(t).where(shown).order_by(t.c.started_at.desc()).limit(limit).offset(offset)).all()

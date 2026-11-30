@@ -18,7 +18,7 @@ const log = useQuery({ queryKey: computed(() => ['admin', 'audit', params.value]
 <template>
   <div class="space-y-4">
     <div><h1 class="text-2xl font-semibold">Audit log</h1><p class="text-sm text-muted-foreground">Who did what, and when. Entries cannot be edited here.</p></div>
-    <label class="flex w-fit items-center gap-2 text-sm">Area<select v-model="action" class="field h-9 px-2"><option value="">Everything</option><option value="user">Users</option><option value="role">Access roles</option><option value="performance">Performance views</option><option value="skill">Skills</option><option value="career_role">Career roles</option><!-- <option value="question">Questions</option> --></select></label>
+    <label class="flex w-fit items-center gap-2 text-sm">Area<select v-model="action" class="field h-9 px-2"><option value="">Everything</option><option value="user">Users</option><option value="role">Access roles</option><option value="performance">Performance views</option><option value="skill">Skills</option><option value="career_role">Career roles</option><option value="question">Questions</option></select></label>
     <ErrorState v-if="log.isError.value" :message="(log.error.value as Error).message" @retry="log.refetch()" />
     <Skeleton v-else-if="log.isPending.value" class="h-64" />
     <EmptyState v-else-if="!log.data.value?.items.length" title="Nothing recorded yet" />

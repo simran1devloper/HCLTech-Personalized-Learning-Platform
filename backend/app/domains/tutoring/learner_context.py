@@ -32,7 +32,7 @@ NEEDS: dict[str, set[str]] = {
     "roadmap_review": {"goal", "roadmap"},
 }
 SOURCE_LINKS = {"goal": ("Career goal", "/"), "proficiency": ("Skill Explorer", "/skills"), "gaps": ("Skill gaps", "/skills"), "roadmap": ("Roadmap", "/roadmap"),
-                "assessments": ("Assessments", "/assessments"), "diagnostic": ("Diagnostic Study", "/study"), "history": ("Content History", "/history")}
+                "assessments": ("Assess & Learn", "/assessments"), "diagnostic": ("Earlier study quizzes", "/assessments"), "history": ("Content History", "/history")}
 
 
 @dataclass
@@ -135,9 +135,9 @@ def gather(c: Container, user: str, cls: Classification, *, career: str | None =
         rows, _ = c.assessments.list_sessions(user, "diagnostic", 5)
         done_d = [r for r in rows if r["status"] == "completed" and r["score"] is not None]
         for r in done_d[:3]:
-            add("diagnostic", f"Diagnostic study on '{str(r['topic'])[:80]}': {r['score']:.0f}%", 0.6, untrusted=True)
+            add("diagnostic", f"Earlier study quiz on '{str(r['topic'])[:80]}': {r['score']:.0f}%", 0.6, untrusted=True)
         if not done_d:
-            missing("diagnostic", "No completed diagnostic study sessions are stored.")
+            missing("diagnostic", "No earlier study quizzes are stored.")
     if "history" in need and c.history:
         sessions, _ = c.history.list_sessions(user, limit=20)
         if cls.topic:

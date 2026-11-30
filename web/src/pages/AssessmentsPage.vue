@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
-import { AlertTriangle, Check, CircleDashed, ClipboardCheck, Clock, Loader2, Search, Sparkles, Square } from 'lucide-vue-next'
+import { AlertTriangle, Check, CircleDashed, ClipboardCheck, Clock, Loader2, Sparkles, Square } from 'lucide-vue-next'
 import Card from '@/components/ui/Card.vue'
 import CardHeader from '@/components/ui/CardHeader.vue'
 import CardContent from '@/components/ui/CardContent.vue'
@@ -13,7 +13,7 @@ import Badge from '@/components/ui/Badge.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
-import { useDebounced } from '@/composables/useDebounced'
+import { normalizeTopic, topicError } from '@/features/assessment/topic'
 import { assessmentApi, questionBankApi } from '@/services/api'
 import { STAGE_LABELS, useAssessmentGeneration } from '@/features/assessment/useAssessmentGeneration'
 import { ApiError } from '@/services/http'
@@ -23,27 +23,25 @@ import type { Assessment, BankSkill } from '@/types/api'
 
 const route = useRoute(); const router = useRouter(); const qc = useQueryClient()
 const COUNTS = [3, 5, 10, 15, 20]
-const find = ref(''); const findQ = useDebounced(find, 200)
-// Skills come with how many validated questions the bank holds, the learner's previous proficiency and a recommendation flag (metadata only: no model call).
+const asText = (v: unknown) => (typeof v === 'string' ? v : '')
+// Skills come with the learner's previous level and a recommendation flag. They are suggestions: any topic can be typed.
 const skills = useQuery({ queryKey: ['bank-skills'], queryFn: ({ signal }) => questionBankApi.skills(undefined, { signal }), staleTime: 60_000 })
 const all = computed(() => skills.data.value?.items ?? [])
-const shown = computed(() => { const t = findQ.value.trim().toLowerCase(); return t ? all.value.filter((s) => s.name.toLowerCase().includes(t) || s.category.toLowerCase().includes(t)) : all.value })
-const skillId = ref(''); const n = ref(10)
-const wanted = typeof route.query.skill === 'string' ? route.query.skill.toLowerCase() : ''
-watch(all, (items) => {
-  if (skillId.value || !items.length) return
-  skillId.value = (wanted && items.find((s) => s.name.toLowerCase() === wanted || s.skill_id === wanted)?.skill_id) || items.find((s) => s.name === 'Python')?.skill_id || items[0].skill_id
+// ?skill=<id or name> (dashboard, roadmap, Skill Explorer) or ?topic=<text> (links from the tutor and old study links) only prefill: nothing starts by itself
+const wantedSkill = asText(route.query.skill)
+const topic = ref((asText(route.query.topic) || wantedSkill).slice(0, 80)); const n = ref(10)
+watch(all, (items) => {   // a skill id in the address becomes its readable name once the list has loaded
+  const hit = items.find((s) => s.skill_id === topic.value || s.skill_id === wantedSkill)
+  if (hit && (topic.value === wantedSkill || topic.value === hit.skill_id)) topic.value = hit.name
 }, { immediate: true })
-watch(shown, (items) => { if (items.length && !items.some((s) => s.skill_id === skillId.value)) skillId.value = items[0].skill_id }) // never leave a skill selected that the list no longer shows
-const skill = computed<BankSkill | undefined>(() => all.value.find((s) => s.skill_id === skillId.value))
+const typed = computed(() => normalizeTopic(topic.value))
+const skill = computed<BankSkill | undefined>(() => all.value.find((s) => s.name.toLowerCase() === typed.value.toLowerCase()))
+const invalid = computed(() => (!topic.value || skill.value ? null : topicError(topic.value)))
+const ready = computed(() => !!skill.value || !topicError(topic.value))
 const recommended = computed(() => all.value.filter((s) => s.recommended))
 const minutes = computed(() => Math.max(1, Math.round((n.value * (skill.value?.est_seconds_per_question || 60)) / 60)))
-const availability = computed(() => {
-  const s = skill.value; if (!s) return null
-  if (s.question_count === 0) return { tone: 'warning' as const, text: 'No saved questions yet — they will be generated when you start. With a local AI model this can take a few minutes; finished questions are saved as they go.' }
-  if (s.question_count < n.value) return { tone: 'info' as const, text: `${s.question_count} questions are ready now; you will get those and more are being prepared.` }
-  return { tone: 'success' as const, text: `Ready: ${s.question_count} validated questions across ${s.concepts} concept areas.` }
-})
+/** Context handed over by the Skill Explorer (?career=<slug>&intent=learn|revise). */
+const explorer = computed(() => (asText(route.query.intent) && wantedSkill ? { skill: wantedSkill, career: asText(route.query.career), revise: route.query.intent === 'revise' } : null))
 
 const offset = ref(0); const limit = 10
 const list = useQuery({ queryKey: computed(() => ['assessments', { offset: offset.value, limit }]), queryFn: ({ signal }) => assessmentApi.list({ offset: offset.value, limit }, { signal }), placeholderData: (p) => p })
@@ -78,23 +76,23 @@ const busy = computed(() => gen.active.value) // one generation at a time: the S
 onMounted(async () => {
   try {
     const { active } = await assessmentApi.activeGeneration()
-    if (active && !gen.active.value) { skillName.value = active.skill ?? ''; if (active.skill_id) skillId.value = active.skill_id; n.value = active.requested ?? n.value; gen.attach(active) }
+    if (active && !gen.active.value) { skillName.value = active.skill ?? ''; if (active.skill) topic.value = active.skill; n.value = active.requested ?? n.value; gen.attach(active) }
   } catch { /* not signed in yet / offline: the Start button still works */ }
 })
 const stageText = computed(() => gen.stopping.value ? 'Stopping…' : gen.reconnecting.value ? 'Connection lost — reconnecting…' : STAGE_LABELS[gen.stage.value] || 'Starting…')
 const start = useMutation({
   mutationFn: () => {
-    if (!skill.value) throw new Error('Choose a skill first.')
+    if (!ready.value) throw new Error(topicError(topic.value) ?? 'Choose a skill or type a topic first.')
     if (!COUNTS.includes(n.value)) throw new Error('Choose how many questions you want.')
-    return assessmentApi.create({ skill: skill.value.name, n_questions: n.value }, idemKey.value)
+    return assessmentApi.create(skill.value ? { skill: skill.value.name, n_questions: n.value } : { topic: typed.value, n_questions: n.value }, idemKey.value)
   },
-  onMutate: () => { startError.value = null; startNotice.value = null; finished.value = null; skillName.value = skill.value?.name ?? '' },
+  onMutate: () => { startError.value = null; startNotice.value = null; finished.value = null; skillName.value = skill.value?.name ?? typed.value },
   onSuccess: (a: Assessment) => {
     if (a.status === 'generating') { gen.attach(a); return } // 202: the attempt exists; questions arrive over SSE
     idemKey.value = uuid()
     if (a.status && a.status !== 'open') { gen.attach(a); return }
     // the bank had everything: render the quiz instantly from the response; the page still re-validates against the server
-    qc.setQueryData(['assessment', a.assessment_id], { assessment_id: a.assessment_id, skill_id: a.skill_id, skill: a.skill ?? skill.value?.name ?? '', status: 'open', started_at: new Date().toISOString(),
+    qc.setQueryData(['assessment', a.assessment_id], { assessment_id: a.assessment_id, skill_id: a.skill_id, skill: a.skill ?? skillName.value, status: 'open', counted: true, started_at: new Date().toISOString(),
       questions: a.questions, total_questions: a.total_questions ?? a.questions.length, answered_questions: 0, answers: {} })
     qc.invalidateQueries({ queryKey: ['assessments'] }); qc.invalidateQueries({ queryKey: ['bank-skills'] })
     if (a.note) toast.info(a.note)
@@ -112,27 +110,29 @@ const submitStart = () => { if (!start.isPending.value && !busy.value) start.mut
 
 <template>
   <div class="space-y-5">
-    <div><h1 class="text-2xl font-semibold">Assessments</h1><p class="text-sm text-muted-foreground">Adaptive checks per skill. Your proficiency is recalculated only when you submit.</p></div>
+    <div><h1 class="text-2xl font-semibold">Assess &amp; Learn</h1><p class="text-sm text-muted-foreground">Take a short quiz on a skill or any topic, see where you stand, then get learning content matched to your result.</p></div>
+    <p v-if="explorer" class="flex flex-wrap items-center gap-x-2 rounded-lg border bg-accent/50 px-3 py-2 text-sm" data-test="explorer-context">
+      <span>{{ explorer.revise ? 'Revising' : 'Learning' }} a skill from the Skill Explorer<template v-if="explorer.career"> for the <strong>{{ explorer.career.replace(/-/g, ' ') }}</strong> career</template>.</span>
+      <RouterLink :to="{ name: 'skills', query: { skill: explorer.skill, ...(explorer.career ? { role: explorer.career } : {}) } }" class="text-primary hover:underline">Back to Skill Explorer</RouterLink></p>
     <Card>
-      <CardHeader title="Start an assessment" />
+      <CardHeader title="Start a quiz" description="This result counts toward your skill level." />
       <CardContent>
         <form class="space-y-4" @submit.prevent="submitStart">
           <div v-if="skills.isPending.value" role="status" aria-label="Loading skills"><Skeleton class="h-9 w-full max-w-xl" /></div>
           <ErrorState v-else-if="skills.isError.value" :message="(skills.error.value as Error).message" @retry="skills.refetch()" />
           <template v-else>
             <div v-if="recommended.length" class="flex flex-wrap items-center gap-2"><span class="inline-flex items-center gap-1 text-xs text-muted-foreground"><Sparkles class="size-3.5" aria-hidden="true" />Recommended</span>
-              <button v-for="r in recommended" :key="r.skill_id" type="button" :aria-pressed="r.skill_id === skillId" :class="['rounded-full border px-3 py-1 text-xs', r.skill_id === skillId ? 'border-primary bg-accent font-medium' : 'hover:bg-accent']" @click="skillId = r.skill_id; find = ''">{{ r.name }}</button></div>
+              <button v-for="r in recommended" :key="r.skill_id" type="button" :aria-pressed="r.skill_id === skill?.skill_id" :class="['rounded-full border px-3 py-1 text-xs', r.skill_id === skill?.skill_id ? 'border-primary bg-accent font-medium' : 'hover:bg-accent']" @click="topic = r.name">{{ r.name }}</button></div>
             <div class="flex flex-wrap items-end gap-3">
-              <label class="text-sm">Find a skill<span class="relative mt-1 block"><Search class="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" aria-hidden="true" /><Input v-model="find" type="search" placeholder="Search skills…" maxlength="60" class="w-56 pl-8" /></span></label>
-              <label class="text-sm">Skill<select v-model="skillId" class="mt-1 block h-9 w-64 field px-2"><option v-for="s in shown" :key="s.skill_id" :value="s.skill_id">{{ s.name }}</option></select></label>
+              <label class="text-sm">Skill or topic<Input v-model="topic" list="topic-suggestions" autocomplete="off" maxlength="80" placeholder="e.g. Python, REST API design…" class="mt-1 block w-72" :aria-invalid="!!invalid" />
+                <datalist id="topic-suggestions"><option v-for="s in all" :key="s.skill_id" :value="s.name">{{ s.category }}</option></datalist></label>
               <label class="text-sm">Questions<select v-model.number="n" class="mt-1 block h-9 w-24 field px-2"><option v-for="x in COUNTS" :key="x" :value="x">{{ x }}</option></select></label>
-              <Button type="submit" :loading="start.isPending.value" :disabled="!skill || busy">Start</Button>
+              <Button type="submit" :loading="start.isPending.value" :disabled="!ready || busy">Start</Button>
             </div>
-            <p v-if="!shown.length" class="text-xs text-muted-foreground" role="status">No skills match “{{ find }}”.</p>
-            <div v-if="skill" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <p v-if="invalid" class="text-xs text-destructive" role="status">{{ invalid }}</p>
+            <div v-if="ready" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <span class="inline-flex items-center gap-1"><Clock class="size-3.5" aria-hidden="true" />About {{ minutes }} min</span>
-              <Badge v-if="skill.proficiency != null" tone="info">Your level: {{ skill.proficiency.toFixed(1) }} / 5</Badge><Badge v-else>Not assessed yet</Badge>
-              <Badge v-if="availability" :tone="availability.tone">{{ availability.text }}</Badge>
+              <Badge v-if="skill?.proficiency != null" tone="info">Your level: {{ skill.proficiency.toFixed(1) }} / 5</Badge><Badge v-else>Not assessed yet</Badge>
             </div>
           </template>
           <div v-if="start.isPending.value && !busy" class="rounded-md border bg-muted/30 p-3 text-sm" role="status" aria-live="polite">Starting {{ skillName }}…</div>
@@ -153,7 +153,7 @@ const submitStart = () => { if (!start.isPending.value && !busy.value) start.mut
               </li>
             </ol>
             <p v-if="gen.rejected.value || gen.duplicates.value" class="text-xs text-muted-foreground">{{ gen.rejected.value }} invalid and {{ gen.duplicates.value }} duplicate question(s) were discarded and are being replaced.</p>
-            <p v-if="busy" class="text-xs text-muted-foreground">Questions already in the bank are used first; only the missing ones are generated. Each is saved as soon as it is checked, so stopping keeps them.</p>
+            <p v-if="busy" class="text-xs text-muted-foreground">Each question is saved as soon as it is checked, so stopping keeps the ones already prepared.</p>
             <div v-else-if="finished && finished.completed" class="flex flex-wrap items-center gap-2 text-sm">
               <span>{{ finished.completed }} of {{ finished.requested }} questions are saved.</span>
               <Button size="sm" type="button" @click="openAttempt(finished.id)">Continue with {{ finished.completed }}</Button>
@@ -164,21 +164,21 @@ const submitStart = () => { if (!start.isPending.value && !busy.value) start.mut
           <div v-if="startError" role="alert" class="flex flex-wrap items-center gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm"><AlertTriangle class="size-4 text-destructive" aria-hidden="true" /><span class="flex-1">{{ startError }}</span>
             <Button v-if="!finished?.completed" size="sm" variant="outline" type="button" @click="submitStart">Try again</Button></div>
         </form>
-        <p class="mt-3 text-xs text-muted-foreground">Questions come from a saved, validated question bank, and recently seen ones are avoided. A short quiz samples only part of a skill, so treat results as a guide.</p>
+        <p class="mt-3 text-xs text-muted-foreground">Recently seen questions are avoided where possible. A short quiz samples only part of a skill, so treat results as a guide.</p>
       </CardContent>
     </Card>
 
     <Card>
-      <CardHeader title="History" :description="total ? `${total} assessments` : undefined" />
+      <CardHeader title="History" :description="total ? `${total} quizzes` : undefined" />
       <CardContent>
         <Skeleton v-if="list.isPending.value" class="h-40" />
         <ErrorState v-else-if="list.isError.value" :message="(list.error.value as Error).message" @retry="list.refetch()" />
-        <EmptyState v-else-if="!list.data.value?.items.length" :icon="ClipboardCheck" title="No assessments yet" description="Start one above to build evidence for a skill." />
+        <EmptyState v-else-if="!list.data.value?.items.length" :icon="ClipboardCheck" title="No quizzes yet" description="Start one above to build evidence for a skill." />
         <template v-else>
-          <div class="overflow-x-auto"><table class="w-full text-sm"><caption class="sr-only">Assessment history</caption>
+          <div class="overflow-x-auto"><table class="w-full text-sm"><caption class="sr-only">Quiz history</caption>
             <thead><tr class="border-b text-left text-xs text-muted-foreground"><th scope="col" class="py-2 pr-3 font-medium">Skill</th><th scope="col" class="px-3 font-medium">Status</th><th scope="col" class="px-3 font-medium">Score</th><th scope="col" class="px-3 font-medium">Questions</th><th scope="col" class="px-3 font-medium">When</th><th scope="col" class="pl-3"><span class="sr-only">Open</span></th></tr></thead>
             <tbody><tr v-for="a in list.data.value.items" :key="a.assessment_id" class="border-b last:border-0">
-              <th scope="row" class="py-2 pr-3 text-left font-medium">{{ a.skill }}</th>
+              <th scope="row" class="py-2 pr-3 text-left font-medium">{{ a.skill }} <Badge v-if="a.counted === false">Not counted</Badge></th>
               <td class="px-3"><Badge :tone="a.status === 'completed' ? 'success' : 'warning'">{{ a.status === 'completed' ? 'Completed' : 'In progress' }}</Badge></td>
               <td class="px-3 tabular-nums">{{ a.status === 'completed' ? pct(a.score) : '—' }}</td><td class="px-3 tabular-nums">{{ a.n_questions }}</td>
               <td class="px-3 text-muted-foreground">{{ relativeTime(a.completed_at ?? a.started_at) }}</td>

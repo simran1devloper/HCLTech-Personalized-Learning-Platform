@@ -45,7 +45,8 @@ export const careerApi = {
 export const assessmentApi = {
   list: (p: { offset?: number; limit?: number } = {}, s: Sig = {}) => http<T.Page<T.AssessmentSummary>>('/api/v1/assessments' + q(p), s),
   get: (id: string, s: Sig = {}) => http<T.AssessmentDetail>(`/api/v1/assessments/${id}`, s),
-  create: (b: { skill: string; n_questions: number }, key?: string) =>
+  /** A listed `skill` or any typed `topic`. */
+  create: (b: { n_questions: number } & ({ skill: string; topic?: never } | { topic: string; skill?: never }), key?: string) =>
     http<T.Assessment>('/api/v1/assessments', { method: 'POST', body: b, headers: key ? { 'X-Idempotency-Key': key } : undefined }),
   submit: (id: string, answers: Record<string, unknown>) => http<T.AssessmentResults>(`/api/v1/assessments/${id}/submit`, { method: 'POST', body: { answers } }),
   results: (id: string, s: Sig = {}) => http<T.AssessmentResults>(`/api/v1/assessments/${id}/results`, s),
@@ -57,7 +58,8 @@ export const assessmentApi = {
   activeGeneration: (s: Sig = {}) => http<{ active: T.Assessment | null }>('/api/v1/assessments/generations/active', s),
   cancelGeneration: (id: string) => http<T.GenerationState>(`/api/v1/assessments/${id}/generation/cancel`, { method: 'POST' }),
   skillGaps: (id: string, s: Sig = {}) => http<T.SkillGapReport>(`/api/v1/assessments/${id}/skill-gaps`, s),
-  generatePlan: (id: string) => http<{ session_id: string; created: boolean }>(`/api/v1/assessments/${id}/generate-learning-plan`, { method: 'POST' }),
+  /** Creates (or reuses) the saved session for a focused plan or a full study guide; generation then runs on that session. */
+  content: (id: string, type: 'focused' | 'guide') => http<{ session_id: string; created: boolean; type: 'focused' | 'guide' }>(`/api/v1/assessments/${id}/content`, { method: 'POST', body: { type } }),
 }
 export const questionBankApi = {
   skills: (qs?: string, s: Sig = {}) => http<{ items: T.BankSkill[]; total: number }>('/api/v1/assessment-question-bank/skills' + q({ q: qs }), s),
@@ -88,14 +90,6 @@ export const tutorApi = {
   confirm: (executionId: string) => http<T.TutorTool>(`${TU}/actions/${executionId}/confirm`, { method: 'POST' }),
   dismiss: (executionId: string) => http<T.TutorTool>(`${TU}/actions/${executionId}/dismiss`, { method: 'POST' }),
 }
-export const legacyApi = {
-  generateQuiz: (topic: string) => http<T.LegacyQuiz>('/learning/generate-quiz', { method: 'POST', body: { topic } }),
-  submitQuiz: (b: { topic: string; answers: Record<string, number>; quiz_token?: string }) =>
-    http<T.LegacyQuizResult>('/learning/submit-quiz', { method: 'POST', body: { ...b, questions: [] } }),
-  generateContent: (b: { topic: string; level: string; score: number }) => http<T.LegacyContent>('/learning/generate-content', { method: 'POST', body: b }),
-  history: (s: Sig = {}) => http<{ history: T.LegacyHistoryItem[] }>('/learning/history', s),
-}
-
 export interface HistoryListParams { q?: string; status?: T.HistoryFilter; content_type?: string; sort?: T.HistorySort; offset?: number; limit?: number }
 const H = '/api/v1/content-sessions'
 export const historyApi = {
@@ -110,19 +104,8 @@ export const historyApi = {
   remove: (id: string) => http<null>(`${H}/${id}`, { method: 'DELETE' }),
   versions: (id: string, key: string, s: Sig = {}) => http<{ items: T.SectionVersion[] }>(`${H}/${id}/sections/${key}/versions`, s),
   activateVersion: (id: string, key: string, version: number) => http<T.SessionSection>(`${H}/${id}/sections/${key}/versions/${version}/activate`, { method: 'POST' }),
-  /** SSE endpoints (same event protocol as /learning/generate-content/stream) */
+  /** SSE generation endpoints of a saved session */
   path: { generate: (id: string, key: string) => `${H}/${id}/sections/${key}/generate`, regenerate: (id: string, key: string) => `${H}/${id}/sections/${key}/regenerate`, cont: (id: string) => `${H}/${id}/continue` },
-}
-
-const D = '/api/v1/diagnostic-study'
-export const diagnosticApi = {
-  suggest: (qs: string, s: Sig = {}) => http<{ items: T.TopicSuggestion[] }>(`${D}/suggest` + q({ q: qs }), s),
-  /** Read-only preview of what a start will do (database vs AI); creates nothing. */
-  check: (b: { topic: string; question_count: number }, s: Sig = {}) => http<T.DiagnosticPlan>(`${D}/check`, { method: 'POST', body: b, ...s }),
-  start: (b: { topic: string; question_count: number }, key?: string, s: Sig = {}) => http<T.DiagnosticSession>(`${D}/start`, { method: 'POST', body: b, headers: key ? { 'X-Idempotency-Key': key } : undefined, ...s }),
-  sessions: (s: Sig = {}) => http<{ items: T.DiagnosticSessionSummary[]; total: number }>(`${D}/sessions`, s),
-  session: (id: string, s: Sig = {}) => http<T.DiagnosticSession>(`${D}/sessions/${id}`, s),
-  submit: (id: string, answers: Record<string, unknown>) => http<T.DiagnosticSession>(`${D}/sessions/${id}/submit`, { method: 'POST', body: { answers } }),
 }
 
 const CS = '/api/v1/content-sessions'

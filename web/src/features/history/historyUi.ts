@@ -28,11 +28,5 @@ export const sectionStatus = (s: SectionStatus) => SECTION[s] ?? SECTION.NOT_STA
 /** "8/9 sections completed" — the progress line shown on every history card. */
 export const progressText = (done: number, total: number) => `${done}/${total} sections completed`
 
-/** Backend section keys → the study tabs they appear under (follow-up sections are grouped under one tab). */
-export const SECTION_TABS: { key: string; tab: string; label: string }[] = [
-  { key: 'summary', tab: 'summary', label: 'Summary' }, { key: 'key_concepts', tab: 'concepts', label: 'Key concepts' }, { key: 'deep_dive', tab: 'deep', label: 'Deep dive' },
-  { key: 'real_world_applications', tab: 'apps', label: 'Real-world' }, { key: 'viva_voice', tab: 'viva', label: 'Interview Q&A' },
-  { key: 'practical_guide', tab: 'practice', label: 'Practical Implementation Guide' }, { key: 'learning_roadmap', tab: 'road', label: 'Roadmap' },
-  { key: 'flashcards', tab: 'cards', label: 'Flashcards' }, { key: 'recommendations', tab: 'recs', label: 'Recommendations' },
-]
+/** Sections added by follow-up questions carry this prefix. */
 export const isExtra = (key: string) => key.startsWith('extra-')

@@ -45,7 +45,7 @@ const archive = useMutation({ mutationFn: (s: ContentSessionSummary) => (s.archi
 const duplicate = useMutation({ mutationFn: (s: ContentSessionSummary) => historyApi.duplicate(s.id), onSuccess: () => { refresh(); toast.success('Copy created') }, onError: fail })
 const remove = useMutation({ mutationFn: () => historyApi.remove(deleting.value!.id), onSuccess: () => { pointer.forget(deleting.value!.id); deleting.value = null; refresh(); toast.success('Deleted') }, onError: fail })
 
-const open = (s: ContentSessionSummary, resume = false) => router.push({ name: 'history-session', params: { id: s.id }, query: resume ? { resume: '1' } : undefined })
+const open = (s: ContentSessionSummary, resume = false) => router.push({ name: 'study-learn', params: { id: s.id }, query: resume ? { resume: '1' } : undefined })
 const startRename = (s: ContentSessionSummary) => { renaming.value = s; newTitle.value = s.title }
 const menu = (s: ContentSessionSummary): MenuItem[] => [
   { label: 'Open', onSelect: () => open(s) },
@@ -63,14 +63,14 @@ const selectCls = 'h-9 field px-2 text-sm'
   <div class="space-y-5">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div><h1 class="text-2xl font-semibold">My Learning History</h1><p class="text-sm text-muted-foreground">Access and continue your previously generated learning content.</p></div>
-      <Button @click="router.push({ name: 'study' })"><Plus /> New Content</Button>
+      <Button @click="router.push({ name: 'assessments' })"><Plus /> New Content</Button>
     </div>
 
     <div v-if="!online" role="status" class="flex items-center gap-2 rounded-md border border-warning bg-warning/10 p-3 text-sm"><WifiOff class="size-4" aria-hidden="true" />You are offline. Showing what was loaded earlier; changes will not be saved until you reconnect.</div>
 
     <Card v-if="pointer.last && !filtering" class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
       <span class="text-muted-foreground">Pick up where you left off: <span class="font-medium text-foreground">{{ pointer.last.title }}</span></span>
-      <Button size="sm" variant="outline" @click="router.push({ name: 'history-session', params: { id: pointer.last.id } })"><Play /> Continue</Button>
+      <Button size="sm" variant="outline" @click="router.push({ name: 'study-learn', params: { id: pointer.last.id } })"><Play /> Continue</Button>
     </Card>
 
     <div class="flex flex-wrap items-center gap-2" role="search">
@@ -84,7 +84,7 @@ const selectCls = 'h-9 field px-2 text-sm'
     <div v-if="list.isPending.value" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" role="status" aria-label="Loading history"><Skeleton v-for="i in 6" :key="i" class="h-36" /></div>
     <ErrorState v-else-if="list.isError.value && !items.length" :message="(list.error.value as Error)?.message" @retry="list.refetch()" />
     <EmptyState v-else-if="!items.length && !filtering" :icon="History" title="No saved content yet" description="Everything you generate is saved here automatically, so you can reopen and continue it any time.">
-      <Button @click="router.push({ name: 'study' })"><Plus /> Generate your first study guide</Button></EmptyState>
+      <Button @click="router.push({ name: 'assessments' })"><Plus /> Generate your first study guide</Button></EmptyState>
     <EmptyState v-else-if="!items.length" :icon="Search" title="Nothing matches" description="Try a different search or clear the filters." />
 
     <template v-else>

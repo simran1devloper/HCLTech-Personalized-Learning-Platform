@@ -42,7 +42,8 @@ Proficiency, skill gaps, career readiness and roadmaps are computed **determinis
 ### AI tutor and study content
 
 - **Streaming AI tutor** with Markdown, syntax-highlighted code, Mermaid diagrams and KaTeX math. Conversations are saved, and context is drawn only from the learner's own data.
-- **Diagnostic study flow:** a topic quiz, level classification, study material, flashcards and recommendations.
+- **Assess & Learn:** a quiz on a listed skill or any typed topic, then a focused learning plan or a full study guide matched to the result. Every new quiz counts toward the learner's skill level.
+- **One study workspace:** bookmarks, notes, knowledge checks, follow-up questions and section versions.
 - **Observable generation pipeline:** a live view of each step (plan, generate, validate, retry, save). Failed sections can be regenerated individually.
 - **Content history:** search, archive, restore, duplicate and version study sessions.
 - **Safe rendering:** raw HTML is never rendered, and typed content blocks are schema-validated before display.
@@ -84,7 +85,7 @@ flowchart LR
 │   │   ├── ai/               LLM providers, routing and resilience
 │   │   ├── agents/           LangGraph workflows
 │   │   └── infrastructure/   Database and cache
-│   ├── routes/ services/     Authentication and diagnostic-study API
+│   ├── routes/ services/     Authentication and older study API
 │   ├── alembic/              Database migrations
 │   ├── benchmarks/           Performance benchmarks
 │   └── tests/                Unit, integration, contract and security tests
@@ -333,9 +334,9 @@ The end-to-end suite starts its own backend (using `backend/.venv`), a temporary
 | Area                  | Base path                                                              | Purpose                                                       |
 | --------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Authentication        | `/auth`                                                              | Registration and login                                        |
-| Diagnostic study      | `/learning`, `/api/v1/diagnostic-study`                            | Quizzes, study content and learning history                   |
+| Study content (older routes) | `/learning`, `/api/v1/diagnostic-study` | Superseded by Assess & Learn; kept for now |
 | Skills and careers    | `/api/v1/skills`, `/api/v1/careers`, `/api/v1/goals`             | Skill catalogue, skill graph, readiness and goals             |
-| Assessments           | `/api/v1/assessments`                                                | Create, answer, submit and review assessments                 |
+| Assess & Learn        | `/api/v1/assessments`, `/api/v1/topics/suggest` | Start, answer and submit quizzes; create learning content |
 | Learning intelligence | `/api/v1/proficiency`, `/api/v1/skill-gaps`, `/api/v1/analytics` | Proficiency, gaps and analytics                               |
 | Roadmaps              | `/api/v1/roadmaps`                                                   | Generate, re-plan and complete milestones                     |
 | Content history       | `/api/v1/content-sessions`                                           | Saved study sessions, sections and versions                   |

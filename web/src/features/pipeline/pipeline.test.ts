@@ -4,7 +4,6 @@ import { mount } from '@vue/test-utils'
 import { applyStage, formatMs, stateOf, summarize, type PipelineStage } from './pipeline'
 import { usePipeline } from './usePipeline'
 import PipelineProgress from './PipelineProgress.vue'
-import { useQuizStream } from '@/features/study/useQuizStream'
 
 const st = (id: string, status: PipelineStage['status'] = 'pending', extra: Partial<PipelineStage> = {}): PipelineStage => ({ id, label: id.toUpperCase(), status, ...extra })
 
@@ -62,32 +61,6 @@ describe('PipelineProgress', () => {
   })
   it('shows an attention message when a step failed', () => {
     expect(mount(PipelineProgress, { props: { title: 'T', stages, state: 'attention', elapsedMs: 0 } }).text()).toContain('Some steps did not finish')
-  })
-})
-
-describe('useQuizStream drives the pipeline from real SSE events', () => {
-  const sse = (events: [string, object][]) => events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join('')
-  const ok = (text: string) => new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(text)); c.close() } }), { status: 200 })
-  const plan = [st('plan'), st('generate'), st('review'), st('sign')]
-  it('success: stages complete and the quiz is returned', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ok(sse([['meta', { stages: plan }], ['stage', st('plan', 'running')], ['stage', st('plan', 'done', { duration_ms: 3 })], ['stage', st('generate', 'done', { attempt: 1 })],
-      ['stage', st('review', 'done')], ['stage', st('sign', 'done')], ['done', { quiz: { topic: 'Py', questions: [{ question: 'q', options: ['a', 'b', 'c', 'd'], correct_answer: 'a' }], quiz_token: 't' } }]]))))
-    const q = effectScope().run(() => useQuizStream())!
-    const quiz = await q.run('Py')
-    expect(quiz?.quiz_token).toBe('t'); expect(q.state.value).toBe('completed'); expect(q.stages.value.every((s) => s.status === 'done')).toBe(true); expect(q.error.value).toBeNull()
-  })
-  it('server error: failed stage is shown, unfinished stages are failed, error message exposed', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ok(sse([['meta', { stages: plan }], ['stage', st('plan', 'done')], ['stage', st('generate', 'failed', { detail: 'The AI service did not respond.' })], ['error', { message: 'The AI service is unavailable. Please try again.' }]]))))
-    const q = effectScope().run(() => useQuizStream())!
-    expect(await q.run('Py')).toBeNull(); expect(q.state.value).toBe('attention'); expect(q.error.value).toMatch(/unavailable/)
-    expect(q.stages.value.map((s) => s.status)).toEqual(['done', 'failed', 'failed', 'failed'])
-  })
-  it('stop() aborts the request and marks the run as stopped', async () => {
-    let signal!: AbortSignal
-    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: RequestInit) => { signal = init.signal!; return new Promise((_, rej) => signal.addEventListener('abort', () => rej(new DOMException('a', 'AbortError')))) }))
-    const q = effectScope().run(() => useQuizStream())!
-    const p = q.run('Py'); await Promise.resolve(); q.stop()
-    expect(signal.aborted).toBe(true); expect(await p).toBeNull(); expect(q.state.value).toBe('cancelled'); expect(q.running.value).toBe(false)
   })
 })
 

@@ -86,10 +86,10 @@ const pseudo = ref(false)
 const full = computed(() => isFullscreen.value || pseudo.value)
 function toggleFull() { isSupported.value ? toggleNative() : (pseudo.value = !pseudo.value) }
 
-// ---- actions: Start Learning goes to the existing Diagnostic Study with the skill and career context
+// ---- actions: Start Learning and Revise go to Assess & Learn with the skill and career context
 const ctx = (id: string) => { const n = index.value.byId.get(id); return { skill: id, topic: n?.name ?? '', ...(careerChosen.value ? { career: role.value } : {}) } }
-const start = (id: string) => router.push({ name: 'study', query: { ...ctx(id), intent: 'learn' } })
-const revise = (id: string) => router.push({ name: 'study', query: { ...ctx(id), intent: 'revise' } })
+const start = (id: string) => router.push({ name: 'assessments', query: { ...ctx(id), intent: 'learn' } })
+const revise = (id: string) => router.push({ name: 'assessments', query: { ...ctx(id), intent: 'revise' } })
 const assess = (id: string) => router.push({ name: 'assessments', query: { skill: index.value.byId.get(id)?.name ?? id } })
 function act(id: string, action: string) { action === 'revise' ? revise(id) : action === 'take_assessment' ? assess(id) : start(id) }
 

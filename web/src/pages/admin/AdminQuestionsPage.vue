@@ -58,7 +58,9 @@ const FLAGS = { rarely_correct: 'rarely answered correctly', almost_always_corre
       <input v-model="search" class="field h-9 w-full max-w-xs px-3 text-sm" placeholder="Search question text" aria-label="Search questions" maxlength="80" />
       <select v-model="skill" class="field h-9 px-2 text-sm" aria-label="Filter by skill"><option value="">All skills</option><option v-for="s in skills.data.value?.items" :key="s.skill_id" :value="s.skill_id">{{ s.name }}</option></select>
       <select v-model="status" class="field h-9 px-2 text-sm" aria-label="Filter by status"><option value="">Any status</option><option value="validated">In use</option><option value="deprecated">Retired</option><option value="rejected">Rejected by checks</option><option value="pending">Pending</option></select>
+      <!-- Source filter hidden: the screens do not show whether a question was built in or generated.
       <select v-model="source" class="field h-9 px-2 text-sm" aria-label="Filter by source"><option value="">Any source</option><option value="seed">Built in</option><option value="llm">AI generated</option></select>
+      -->
       <label class="flex items-center gap-2 text-sm"><input v-model="flagged" type="checkbox" />Unusual results only</label>
     </div>
     <div v-if="selected.length" class="flex flex-wrap items-center gap-2 text-sm"><span>{{ selected.length }} selected</span><Button variant="outline" size="sm" :loading="busy" @click="bulk('deprecated')">Retire</Button><Button variant="outline" size="sm" :loading="busy" @click="bulk('validated')">Restore</Button></div>

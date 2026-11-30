@@ -22,6 +22,10 @@ async function setup(create = vi.fn().mockResolvedValue(attempt())) {
   return { ...m, create }
 }
 const startBtn = (w: any) => w.findAll('button').find((b: any) => b.text() === 'Start')!
+const box = (w: any) => w.get('input[list=topic-suggestions]')
+const typedValue = (w: any) => (box(w).element as HTMLInputElement).value
+/** Types what to be quizzed on (Start stays disabled until there is something). */
+const choose = (w: any, text = 'Python') => box(w).setValue(text)
 
 beforeEach(() => localStorage.setItem('learnai_token', 't'))
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear() })
@@ -29,7 +33,8 @@ afterEach(() => { vi.restoreAllMocks(); localStorage.clear() })
 describe('Start button workflow', () => {
   it('sends the selected skill and question count with an idempotency key, then opens the quiz', async () => {
     const { wrapper, router, create } = await setup()
-    expect((wrapper.get('select[class*="w-64"]').element as HTMLSelectElement).value).toBe('python')           // sensible default
+    expect(startBtn(wrapper).attributes('disabled')).toBeDefined()                      // nothing chosen yet
+    await choose(wrapper, 'python')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(create).toHaveBeenCalledTimes(1)
     expect(create.mock.calls[0][0]).toEqual({ skill: 'Python', n_questions: 10 })
@@ -39,7 +44,7 @@ describe('Start button workflow', () => {
   it('uses the chosen skill and count, and primes the quiz cache so questions render instantly', async () => {
     const { wrapper, router, create, queryClient } = await setup(vi.fn().mockResolvedValue(attempt({ assessment_id: 'att-9', skill: 'SQL', skill_id: 'sql' })))
     const prime = vi.spyOn(queryClient, 'setQueryData')
-    await wrapper.get('select[class*="w-64"]').setValue('sql'); await wrapper.get('select[class*="w-24"]').setValue('5')
+    await choose(wrapper, 'SQL'); await wrapper.get('select[class*="w-24"]').setValue('5')
     await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(create.mock.calls[0][0]).toEqual({ skill: 'SQL', n_questions: 5 })
     await vi.waitFor(() => expect(prime).toHaveBeenCalledWith(['assessment', 'att-9'], expect.anything()))
@@ -50,7 +55,7 @@ describe('Start button workflow', () => {
     let release!: (v: Assessment) => void
     const create = vi.fn(() => new Promise<Assessment>((r) => (release = r)))
     const { wrapper, router } = await setup(create)
-    const form = wrapper.get('form')
+    const form = wrapper.get('form'); await choose(wrapper)
     await form.trigger('submit'); await form.trigger('submit'); await form.trigger('submit'); await flushPromises()
     expect(create).toHaveBeenCalledTimes(1)
     expect(startBtn(wrapper).attributes('disabled')).toBeDefined(); expect(startBtn(wrapper).attributes('aria-busy')).toBe('true')
@@ -60,7 +65,7 @@ describe('Start button workflow', () => {
   it('never fails silently: an inline alert explains the problem and Try again recovers with a fresh idempotency key', async () => {
     const create = vi.fn().mockRejectedValueOnce(new ApiError('There are no assessment questions for Kafka yet. Please try again in a moment.', 503, 'questions_unavailable')).mockResolvedValue(attempt())
     const { wrapper, router } = await setup(create)
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     const alert = wrapper.get('[role=alert]'); expect(alert.text()).toContain('no assessment questions for Kafka'); expect(router.currentRoute.value.name).toBe('assessments')
     expect(startBtn(wrapper).attributes('disabled')).toBeUndefined()                                           // the form is usable again
     await alert.findAll('button').find((b) => b.text() === 'Try again')!.trigger('click'); await flushPromises()
@@ -69,41 +74,57 @@ describe('Start button workflow', () => {
   })
   it('explains a network failure in plain language', async () => {
     const { wrapper } = await setup(vi.fn().mockRejectedValue(new ApiError('Unable to reach the server. Check your connection.', 0, 'network')))
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain('Could not reach the server')
   })
 })
 
-describe('Assessment creation form', () => {
-  it('offers recommended skills, a search, the bank availability, previous proficiency and an estimated duration', async () => {
+describe('Assess & Learn start form', () => {
+  it('offers recommendations and suggestions, shows the previous level and duration, and says the result counts', async () => {
     const { wrapper } = await setup()
-    expect(wrapper.text()).toContain('Recommended'); expect(wrapper.text()).toContain('Ready: 18 validated questions across 5 concept areas'); expect(wrapper.text()).toContain('Not assessed yet')
-    expect(wrapper.text()).toContain('About 10 min')
+    expect(wrapper.text()).toContain('Assess & Learn'); expect(wrapper.text()).toContain('This result counts toward your skill level.'); expect(wrapper.text()).toContain('Recommended')
+    expect(wrapper.findAll('datalist option').map((o) => o.attributes('value'))).toEqual(['Python', 'SQL', 'JavaScript', 'PostgreSQL'])
+    await choose(wrapper, 'Python'); expect(wrapper.text()).toContain('Not assessed yet'); expect(wrapper.text()).toContain('About 10 min')
     await wrapper.get('select[class*="w-24"]').setValue('5'); expect(wrapper.text()).toContain('About 5 min')
-    await wrapper.get('select[class*="w-64"]').setValue('sql'); expect(wrapper.text()).toContain('Your level: 3.2 / 5')
+    await choose(wrapper, ' sql '); expect(wrapper.text()).toContain('Your level: 3.2 / 5')
   })
-  it('warns when a skill has no saved questions and when fewer than requested are ready', async () => {
+  it('never says whether questions were stored beforehand or will be generated', async () => {
     const { wrapper } = await setup()
-    await wrapper.get('select[class*="w-64"]').setValue('javascript'); expect(wrapper.text()).toContain('No saved questions yet')
-    await wrapper.get('select[class*="w-64"]').setValue('sql'); await wrapper.get('select[class*="w-24"]').setValue('15')
-    expect(wrapper.text()).toContain('12 questions are ready now')
+    for (const t of ['Python', 'JavaScript', 'Rust macros']) { await choose(wrapper, t); expect(wrapper.text()).not.toMatch(/question bank|saved questions|questions are ready|validated questions|generated/i) }
   })
-  it('filters the skill list from the search box and keeps a valid selection', async () => {
-    const { wrapper } = await setup()
-    await wrapper.get('input[type=search]').setValue('postg'); await new Promise((r) => setTimeout(r, 260)); await flushPromises()
-    const opts = wrapper.get('select[class*="w-64"]').findAll('option'); expect(opts.map((o) => o.text())).toEqual(['PostgreSQL'])
-    expect((wrapper.get('select[class*="w-64"]').element as HTMLSelectElement).value).toBe('postgresql')
-    await wrapper.get('input[type=search]').setValue('zzz'); await new Promise((r) => setTimeout(r, 260)); await flushPromises()
-    expect(wrapper.text()).toContain('No skills match')
+  it('any typed topic can be started; a listed skill is sent as that skill', async () => {
+    const { wrapper, create } = await setup(vi.fn().mockResolvedValue(attempt()))
+    await choose(wrapper, '  Rust   macros '); await wrapper.get('form').trigger('submit'); await flushPromises()
+    expect(create.mock.calls[0][0]).toEqual({ topic: 'Rust macros', n_questions: 10 })
   })
-  it('a recommended chip selects that skill; ?skill= preselects one', async () => {
+  it('explains an unusable topic and keeps Start disabled', async () => {
+    const { wrapper, create } = await setup()
+    await choose(wrapper, '<x>'); expect(wrapper.text()).toContain('Use letters, numbers and spaces only.'); expect(startBtn(wrapper).attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit'); await flushPromises(); expect(create).not.toHaveBeenCalled()
+  })
+  it('a recommended chip fills the box; ?skill= (name or id) and ?topic= prefill it without starting', async () => {
     const { wrapper } = await setup()
-    await wrapper.findAll('button[aria-pressed]').find((b) => b.text() === 'Python')!.trigger('click')
-    expect((wrapper.get('select[class*="w-64"]').element as HTMLSelectElement).value).toBe('python')
-    vi.restoreAllMocks()
+    await wrapper.findAll('button[aria-pressed]').find((b) => b.text() === 'Python')!.trigger('click'); expect(typedValue(wrapper)).toBe('Python')
+    for (const [query, value] of [['skill=SQL', 'SQL'], ['skill=postgresql', 'PostgreSQL'], ['topic=Rust%20macros', 'Rust macros']]) {
+      vi.restoreAllMocks()
+      vi.spyOn(api.questionBankApi, 'skills').mockResolvedValue({ items: SKILLS, total: 4 }); vi.spyOn(api.assessmentApi, 'list').mockResolvedValue(list)
+      const create = vi.spyOn(api.assessmentApi, 'create')
+      const m = await mountApp(AssessmentsPage, { route: `/assessments?${query}` }); await flushPromises()
+      expect(typedValue(m.wrapper)).toBe(value); expect(create).not.toHaveBeenCalled()
+    }
+  })
+  it('shows where the learner came from in the Skill Explorer, with a way back', async () => {
     vi.spyOn(api.questionBankApi, 'skills').mockResolvedValue({ items: SKILLS, total: 4 }); vi.spyOn(api.assessmentApi, 'list').mockResolvedValue(list)
-    const m = await mountApp(AssessmentsPage, { route: '/assessments?skill=SQL' }); await flushPromises()
-    expect((m.wrapper.get('select[class*="w-64"]').element as HTMLSelectElement).value).toBe('sql')
+    const m = await mountApp(AssessmentsPage, { route: '/assessments?skill=python&topic=Python&career=ai-engineer&intent=learn' }); await flushPromises()
+    const ctx = m.wrapper.get('[data-test=explorer-context]'); expect(ctx.text()).toContain('Learning a skill from the Skill Explorer'); expect(ctx.text()).toContain('ai engineer')
+    expect(ctx.get('a').attributes('href')).toContain('/skills?skill=python&role=ai-engineer')
+  })
+  it('history marks the earlier study quizzes that do not count', async () => {
+    vi.spyOn(api.questionBankApi, 'skills').mockResolvedValue({ items: SKILLS, total: 4 })
+    const row = { skill_id: 'python', status: 'completed' as const, started_at: new Date().toISOString(), completed_at: null, n_questions: 10, score: 0.8 }
+    vi.spyOn(api.assessmentApi, 'list').mockResolvedValue({ items: [{ ...row, assessment_id: 'a1', skill: 'Python', counted: true }, { ...row, assessment_id: 'a2', skill: 'Docker', counted: false }], total: 2, offset: 0, limit: 10 })
+    const m = await mountApp(AssessmentsPage, { route: '/assessments' }); await flushPromises()
+    const rows = m.wrapper.findAll('tbody tr'); expect(rows[0].text()).not.toContain('Not counted'); expect(rows[1].text()).toContain('Not counted')
   })
   it('shows an error state with retry when the skill list cannot load', async () => {
     vi.spyOn(api.questionBankApi, 'skills').mockRejectedValue(new ApiError('boom', 500)); vi.spyOn(api.assessmentApi, 'list').mockResolvedValue(list)
@@ -122,7 +143,7 @@ describe('Live generation (SSE)', () => {
     let push!: (e: any) => void
     vi.spyOn(sse, 'getSse').mockImplementation((_p, o) => { push = o.onEvent; return new Promise(() => {}) })
     const { wrapper, router } = await setup(vi.fn().mockResolvedValue(generating()))
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(router.currentRoute.value.name).toBe('assessments')
     expect(wrapper.get('[data-testid=generation-count]').text()).toBe('1 of 10')
     push(savedEv(4, 2)); await flushPromises()
@@ -137,7 +158,7 @@ describe('Live generation (SSE)', () => {
   it('Start is disabled and a second submit is ignored while a generation is running', async () => {
     vi.spyOn(sse, 'getSse').mockImplementation(() => new Promise(() => {}))
     const { wrapper, create } = await setup(vi.fn().mockResolvedValue(generating()))
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(startBtn(wrapper).attributes('disabled')).toBeDefined()
     await wrapper.get('form').trigger('submit'); await flushPromises()
     expect(create).toHaveBeenCalledTimes(1)
@@ -149,7 +170,7 @@ describe('Live generation (SSE)', () => {
     vi.spyOn(api.assessmentApi, 'generation').mockResolvedValue(gstate({ status: 'completed', completed: 10, progress: 100, last_seq: 20 }))
     vi.spyOn(api.assessmentApi, 'get').mockResolvedValue({ assessment_id: 'gen-1', skill_id: 'python', skill: 'Python', status: 'open', started_at: 't', questions: attempt().questions, total_questions: 10 } as any)
     const { wrapper, router } = await setup(vi.fn().mockResolvedValue(generating()))
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     push(savedEv(4, 9)); await flushPromises(); expect(router.currentRoute.value.name).toBe('assessments')
     push(ev(5, 'completed', { status: 'completed', completed: 10, progress: 100 })); finish()
     await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('assessment-run'), { timeout: 8000 }); expect(router.currentRoute.value.params.id).toBe('gen-1')
@@ -161,7 +182,7 @@ describe('Live generation (SSE)', () => {
     const cancel = vi.spyOn(api.assessmentApi, 'cancelGeneration').mockResolvedValue(gstate())
     vi.spyOn(api.assessmentApi, 'generation').mockResolvedValue(gstate({ status: 'cancelled', completed: 3, progress: 30, last_seq: 9 }))
     const { wrapper } = await setup(vi.fn().mockResolvedValue(generating()))
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     await wrapper.findAll('button').find((b) => b.text().includes('Stop'))!.trigger('click'); await flushPromises()
     expect(cancel).toHaveBeenCalledWith('gen-1')
     push(savedEv(4, 3)); push(ev(5, 'cancelled', { status: 'cancelled', completed: 3, progress: 30, message: 'Generation was stopped.' })); finish(); await flushPromises(); await flushPromises()
@@ -174,7 +195,7 @@ describe('Live generation (SSE)', () => {
     vi.spyOn(sse, 'getSse').mockImplementation((_p, o) => { push = o.onEvent; return new Promise<void>((r) => (finish = r)) })
     vi.spyOn(api.assessmentApi, 'generation').mockResolvedValue(gstate({ status: 'failed', completed: 1, error: 'timeout', last_seq: 6 }))
     const { wrapper } = await setup(vi.fn().mockResolvedValue(generating()))
-    await wrapper.get('form').trigger('submit'); await flushPromises()
+    await choose(wrapper); await wrapper.get('form').trigger('submit'); await flushPromises()
     push(ev(4, 'error', { status: 'failed', reason: 'timeout', message: 'The AI service took too long.' })); finish(); await flushPromises(); await flushPromises()
     expect(wrapper.get('[role=alert]').text()).toContain('took too long'); expect(wrapper.text()).toContain('1 of 10 questions are saved')
   })

@@ -12,10 +12,13 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
-from app.api.v1.schemas import AssessmentCreateIn
+from app.api.v1.schemas import ContentIn, AssessmentCreateIn
 from app.core.container import Container, get_container
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.security import current_user_id, idempotency, idempotency_key, rate_limited_user
+from app.core.config import get_settings
+from app.core.security import current_user_id, idempotency, idempotency_key, limit, rate_limited_user
+from services import personalization as pz
+from services import session_generation as sg
 from app.domains.assessments import analysis
 from app.domains.assessments.adaptive import attempt_to_evidence
 from app.domains.assessments.generation import TERMINAL
@@ -132,7 +135,22 @@ async def create_assessment(body: AssessmentCreateIn, response: Response, user: 
     t0 = time.perf_counter()
     if (cached := idempotency.get(user, "assessments", key)) is not None:
         return cached
-    skill = await asyncio.to_thread(_skill, c, body.skill)
+    st = get_settings()
+    charged = False
+
+    def charge() -> None:   # the AI model costs money: starting something that needs it has a smaller budget than other requests
+        nonlocal charged
+        if not charged:
+            limit("generation", f"{user}:assessments", st.GENERATION_RATE_LIMIT_PER_MINUTE)
+            charged = True
+
+    if body.topic is not None:
+        topic = c.bank.normalize_topic(body.topic)
+        if not await asyncio.to_thread(c.bank.resolve_skill, topic):
+            charge()                                   # a new topic is registered and its questions must be written
+        skill, _ = await asyncio.to_thread(c.bank.resolve_or_register, topic)
+    else:
+        skill = await asyncio.to_thread(_skill, c, body.skill)
     if skill.status.value == "deprecated":
         raise ConflictError("This skill has been retired. Choose another skill.")
     prior_attempt = await asyncio.to_thread(c.assessments.attempt_by_key, user, key) if key else None
@@ -145,6 +163,8 @@ async def create_assessment(body: AssessmentCreateIn, response: Response, user: 
             out = _generation_payload(c, active, skill.name, reattached=True)
             response.status_code = 202 if out["status"] == "generating" else 200
             return out
+    if (await asyncio.to_thread(c.bank.check_question_availability, skill.skill_id, body.n_questions)).missing:
+        charge()
     est = (await asyncio.to_thread(c.store.estimates, user)).get(skill.skill_id)
     prior = est.proficiency_score if est else None
     aid, created, sel, _ = await asyncio.to_thread(c.bank.start, user, skill.skill_id, body.n_questions, prior, key, generate_missing=True)
@@ -264,7 +284,7 @@ def get_assessment(assessment_id: str, user: str = U, c: Container = C):
     return {"assessment_id": a["attempt_id"], "skill_id": a["skill_id"], "skill": names.get(a["skill_id"], a["skill_id"]), "status": a["status"], "started_at": a["started_at"],
             "total_questions": len(rows), "answered_questions": sum(1 for r in rows if r["selected_answer"] is not None), "questions": [_view(r) for r in rows],
             "answers": {r["question_snapshot"]["question_id"]: r["selected_answer"] for r in rows if r["selected_answer"] is not None} if a["status"] == "open" else {},
-            "learning_session_id": a.get("learning_session_id"), "requested": a.get("requested_questions") or len(rows),
+            "learning_session_id": a.get("learning_session_id"), "requested": a.get("requested_questions") or len(rows), "counted": counts(a),
             "generation_status": a.get("generation_status")}
 
 
@@ -331,7 +351,7 @@ def _results(c: Container, user: str, a: dict) -> dict:
             "score_pct": score_pct, "correct_count": sum(1 for r in rows if r["is_correct"]), "incorrect_count": sum(1 for r in rows if r["is_correct"] is False), "total_questions": n,
             "answered_questions": a["answered_questions"], "time_taken_seconds": int(sum(t)) if t else max(0, int((submitted - (started if started.tzinfo else started.replace(tzinfo=timezone.utc))).total_seconds())),
             "proficiency_level": report["overall_level"], "difficulty_level": a["difficulty_level"], "results": legacy,
-            "proficiency": est.model_dump(mode="json") if est and a["status"] == "completed" else None, "concepts": report["concepts"], "skill_gaps": report,
+            "counted": counts(a), "proficiency": est.model_dump(mode="json") if est and counts(a) and a["status"] == "completed" else None, "concepts": report["concepts"], "skill_gaps": report,
             "review": [{"question_id": r["question_snapshot"]["question_id"], "prompt": r["question_snapshot"]["prompt"], "code_snippet": r["question_snapshot"].get("code_snippet"),
                         "options": r["question_snapshot"]["options"], "selected": r["selected_answer"], "correct_options": r["question_snapshot"]["correct"], "is_correct": r["is_correct"],
                         "explanation": r["question_snapshot"]["explanation"], "solution_approach": r["question_snapshot"].get("solution_approach"), "concept": r["question_snapshot"]["concept"],
@@ -344,9 +364,15 @@ def _fmt(db_rows: list[dict]) -> list[dict]:
              "proficiency_level": r["proficiency_level"], "identified_gap": r["identified_gap"]} for r in db_rows]
 
 
+def counts(a: dict) -> bool:
+    """Whether a quiz counts toward the learner's skill level. Knowledge checks (taken with the material open) and quizzes from the earlier
+    Diagnostic Study do not."""
+    return (a.get("kind") or "assessment") == "assessment"
+
+
 def grade_and_finalize(c: Container, user: str, a: dict, body_answers: dict, *, add_evidence: bool) -> bool:
     """Grade from the stored snapshots and finalize the attempt (compare-and-set: exactly one caller wins). Returns True for the winning caller.
-    ``add_evidence`` feeds proficiency; the Diagnostic Study sets it False because it is a separate experience from skill assessments."""
+    ``add_evidence`` feeds proficiency (see ``counts``)."""
     rows = _snapshots(c, a)
     ids = {r["question_snapshot"]["question_id"] for r in rows}
     unknown = set(body_answers) - ids
@@ -375,12 +401,10 @@ def submit_assessment(assessment_id: str, body: SubmitBody, user: str = U, c: Co
     a = _own(c, user, assessment_id)
     if a.get("generation_status") == "generating":
         raise ConflictError("questions are still being generated")
-    if a.get("kind") == "diagnostic":
-        raise ConflictError("this is a Diagnostic Study session; submit it from the Diagnostic Study")  # keeps its answers out of proficiency evidence
     _snapshots(c, a)
     if a["status"] == "completed":
         return {**_results(c, user, a), "already_submitted": True}
-    won = grade_and_finalize(c, user, a, body.answers, add_evidence=True)
+    won = grade_and_finalize(c, user, a, body.answers, add_evidence=counts(a))
     if won:
         metrics.inc("assessment_submitted_total")
     metrics.observe("assessment_submit_ms", (time.perf_counter() - t0) * 1000)
@@ -423,6 +447,34 @@ def generate_learning_plan(assessment_id: str, user: str = U, c: Container = C):
         return {"session_id": a2["learning_session_id"], "created": False}
     metrics.inc("learning_plan_created_total")
     return {"session_id": session["id"], "created": True, "plan": session["metadata"]["plan"]}
+
+
+@router.post("/assessments/{assessment_id}/content", status_code=201, tags=["assessments"])
+def create_content(assessment_id: str, body: ContentIn, user: str = U, c: Container = C):
+    """Learning content for a submitted quiz: a ``focused`` plan (weak concepts, or advanced ones when there are none) or a full study
+    ``guide`` at the learner's level. Creates the saved session only; it is generated through ``/content-sessions/{id}/continue``."""
+    if body.type == "focused":
+        out = generate_learning_plan(assessment_id, user, c)
+        return {"session_id": out["session_id"], "created": out["created"], "type": "focused"}
+    a = _own(c, user, assessment_id)
+    if a.get("kind") == "knowledge_check":
+        raise NotFoundError("assessment not found")
+    if a["status"] != "completed":
+        raise ConflictError("assessment not submitted yet")
+    score = a["score"] or 0.0
+    level = analysis.content_level(score)
+    topic = a.get("topic") or _skill_name(c, a["skill_id"])
+    session, created = sg.open_session(c.history, user, topic, level, round(score / 10))
+    if created or not (session.get("context") or {}).get("profile"):
+        profile = pz.build_profile(c, user, level, assessment_id)
+        c.history.update_context(user, session["id"], {"profile": pz.public_summary(profile)})
+    return {"session_id": session["id"], "created": created, "type": "guide"}
+
+
+@router.get("/topics/suggest", tags=["assessments"])
+def suggest_topics(q: str = Query("", max_length=80), user: str = U, c: Container = C):
+    """Skills matching what the learner is typing. Suggestions only: any topic is accepted."""
+    return {"items": [{"skill_id": x["skill_id"], "name": x["name"], "category": x["category"]} for x in c.bank.suggest(q)]}
 
 
 # ------------------------------------------------------------------------------------------------ question-bank metadata

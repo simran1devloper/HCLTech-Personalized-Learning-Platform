@@ -87,17 +87,18 @@ async def start_check(session_id: str, section_key: str, body: CheckIn | None = 
     s = await asyncio.to_thread(_session_or_404, c, user, session_id)
     if not _valid_key(s, section_key):
         raise NotFoundError("section not found")
-    skill = await asyncio.to_thread(c.bank.resolve_skill, s["topic"])
+    topic = ((s.get("metadata") or {}).get("plan") or {}).get("skill") or s["topic"]     # a plan's topic is the skill it was built from
+    skill = await asyncio.to_thread(c.bank.resolve_skill, topic)
     weak = tuple(((s.get("context") or {}).get("profile") or {}).get("weak") or [])
     if skill:
         aid, _created, sel, _ = await asyncio.to_thread(c.bank.start, user, skill.skill_id, body.n, None, f"kc:{session_id}:{section_key}:{body.round}", kind="knowledge_check",
-                                                        topic=s["topic"], source="question_bank", prefer_concepts=weak)
+                                                        topic=topic, source="question_bank", prefer_concepts=weak)
         if sel.rows:
             a = await asyncio.to_thread(c.assessments.attempt_row, user, aid)
             rows = await asyncio.to_thread(_snapshots, c, a)
             metrics.inc("knowledge_check_started_total")
             return {"available": True, "check_id": aid, "status": a["status"], "questions": [_view(r) for r in rows], "answers": {}}
-    return {"available": False, "check_id": None, "questions": [], "message": "There are no saved questions for this topic yet, so there is no knowledge check to take."}
+    return {"available": False, "check_id": None, "questions": [], "message": "A knowledge check is not available for this topic yet."}
 
 
 @router.post("/knowledge-checks/{check_id}/submit")

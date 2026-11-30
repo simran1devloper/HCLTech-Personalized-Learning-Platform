@@ -31,9 +31,10 @@ def _names(c: Container) -> dict[str, str]:
 # ---------------- history ----------------
 @router.get("/assessments", response_model=Page[dict], tags=["assessments"])
 def list_assessments(offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100), user: str = U, c: Container = C):
+    """Every quiz the learner started, including earlier Diagnostic Study ones (marked ``counted: false``)."""
     names = _names(c)
-    attempts, total = c.store.list_attempts(user, limit, offset)
-    items = [{"assessment_id": a.attempt_id, "skill_id": a.skill_id, "skill": names.get(a.skill_id, a.skill_id), "status": a.status,
+    attempts, total = c.store.list_attempts(user, limit, offset, kind=("assessment", "diagnostic"))
+    items = [{"assessment_id": a.attempt_id, "skill_id": a.skill_id, "skill": names.get(a.skill_id, a.skill_id), "status": a.status, "counted": a.kind == "assessment",
               "started_at": a.started_at.isoformat(), "completed_at": a.completed_at.isoformat() if a.completed_at else None,
               "n_questions": len(a.question_ids),
               "score": round(sum(r["earned"] for r in a.results) / len(a.results), 3) if a.results else None} for a in attempts]

@@ -140,25 +140,25 @@ describe('Skill Explorer page', () => {
     expect(nodes()).toHaveLength(7)
   })
 
-  it('Start Learning opens the Diagnostic Study with the skill and career context; Revise and Assess route correctly', async () => {
+  it('Start Learning, Revise and Assess open Assess & Learn with the skill and career context', async () => {
     const { wrapper, router } = await setup()
     await click(wrapper, '[data-node=llm]')
     await wrapper.findAll('button').find((b) => b.text().includes('Continue learning'))!.trigger('click'); await flushPromises()
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('study'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('assessments'))
     expect(router.currentRoute.value.query).toMatchObject({ skill: 'llm', topic: 'LLM Fundamentals', career: 'ai-engineer', intent: 'learn' })
     await router.push('/skills?skill=llm'); await flushPromises()
     await wrapper.findAll('button').find((b) => b.text().includes('Revise skill'))!.trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.query.intent).toBe('revise'))
     await router.push('/skills?skill=llm'); await flushPromises()
     await wrapper.findAll('button').find((b) => b.text().includes('Take assessment'))!.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('assessments'))
-    expect(router.currentRoute.value.query.skill).toBe('LLM Fundamentals')
+    await vi.waitFor(() => expect(router.currentRoute.value.query.skill).toBe('LLM Fundamentals'))
+    expect(router.currentRoute.value.name).toBe('assessments')
   })
 
   it('recommendation actions go to the first missing prerequisite', async () => {
     const { wrapper, router } = await setup()
     await wrapper.findAll('[data-rec=llm] button').find((b) => b.text().startsWith('Learn prerequisites'))!.trigger('click'); await flushPromises()
-    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('study'))
+    await vi.waitFor(() => expect(router.currentRoute.value.name).toBe('assessments'))
     expect(router.currentRoute.value.query).toMatchObject({ skill: 'ml', career: 'ai-engineer' })
   })
 
