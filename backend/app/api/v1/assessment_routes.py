@@ -5,6 +5,7 @@ it schedules when the bank is short; scoring, gap analysis, history and review a
 from __future__ import annotations
 
 import json
+import threading
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -449,10 +450,14 @@ def generate_learning_plan(assessment_id: str, user: str = U, c: Container = C):
     return {"session_id": session["id"], "created": True, "plan": session["metadata"]["plan"]}
 
 
+_guide_lock = threading.Lock()
+
+
 @router.post("/assessments/{assessment_id}/content", status_code=201, tags=["assessments"])
 def create_content(assessment_id: str, body: ContentIn, user: str = U, c: Container = C):
-    """Learning content for a submitted quiz: a ``focused`` plan (weak concepts, or advanced ones when there are none) or a full study
-    ``guide`` at the learner's level. Creates the saved session only; it is generated through ``/content-sessions/{id}/continue``."""
+    """Learning content for a submitted quiz: the full study ``guide`` at the learner's level (the default, and what the web app uses), or a
+    ``focused`` plan on the weak concepts. Each quiz has its own guide, so a new result never reopens older material. Creates the saved
+    session only; it is generated through ``/content-sessions/{id}/continue``."""
     if body.type == "focused":
         out = generate_learning_plan(assessment_id, user, c)
         return {"session_id": out["session_id"], "created": out["created"], "type": "focused"}
@@ -464,10 +469,13 @@ def create_content(assessment_id: str, body: ContentIn, user: str = U, c: Contai
     score = a["score"] or 0.0
     level = analysis.content_level(score)
     topic = a.get("topic") or _skill_name(c, a["skill_id"])
-    session, created = sg.open_session(c.history, user, topic, level, round(score / 10))
-    if created or not (session.get("context") or {}).get("profile"):
-        profile = pz.build_profile(c, user, level, assessment_id)
-        c.history.update_context(user, session["id"], {"profile": pz.public_summary(profile)})
+    with _guide_lock:           # a double click must not create two guides for one quiz
+        session = c.history.find_guide_for_quiz(user, assessment_id)
+        created = session is None
+        if created:
+            session, _ = sg.open_session(c.history, user, topic, level, round(score / 10), new_session=True)
+            profile = pz.build_profile(c, user, level, assessment_id)
+            c.history.update_context(user, session["id"], {"profile": pz.public_summary(profile)})
     return {"session_id": session["id"], "created": created, "type": "guide"}
 
 

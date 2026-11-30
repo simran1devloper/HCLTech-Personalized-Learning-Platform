@@ -61,9 +61,9 @@ _P = [
                   "Problem, Requirements, Technology selection, Architecture, Component responsibilities, Project structure (a short tree in a "
                   "fenced block), Step-by-step implementation (numbered steps, each with a short fenced code example), APIs and data models, "
                   "Testing, Debugging, Performance, Deployment. Keep each part concise and specific."),
-    SectionPrompt("learning_roadmap", "1.1.0", "markdown", 800,
-                  "Write a learning roadmap with '## Phase 1', '## Phase 2', '## Phase 3' (Foundation -> Intermediate -> "
-                  "Advanced): sub-topics per phase, estimated time per phase, and 3 kinds of resources to use."),
+    SectionPrompt("learning_roadmap", "1.2.0", "markdown", 800,
+                  "Write a learning roadmap with '## Phase 1', '## Phase 2', '## Phase 3' that begins at the learner's starting point "
+                  "(given below): sub-topics per phase, estimated time per phase, and 3 kinds of resources to use."),
     SectionPrompt("flashcards", "1.0.1", "json", 800,
                   'Return JSON: {"flashcards": [{"question": "...", "answer": "..."}]} with exactly 8 cards. '
                   "Questions test understanding; answers are precise and short."),
@@ -78,8 +78,8 @@ _P = [
 SECTION_PROMPTS: Dict[str, SectionPrompt] = {p.section: p for p in _P}
 
 # Time-budget planning: core sections are generated first; optional ones are deferred ("generate on demand") when time is short.
-CORE_SECTIONS = ("summary", "key_concepts", "flashcards", "deep_dive", "recommendations", "agent_intro")
-OPTIONAL_SECTIONS = ("real_world_applications", "viva_voice", "practical_guide", "learning_roadmap")
+CORE_SECTIONS = ("summary", "key_concepts", "flashcards", "deep_dive", "learning_roadmap", "recommendations", "agent_intro")
+OPTIONAL_SECTIONS = ("real_world_applications", "viva_voice", "practical_guide")
 # Smallest useful output when a markdown section has to be shortened to fit the budget (JSON/text sections are never shortened).
 MIN_TOKENS = {"summary": 300, "deep_dive": 600, "real_world_applications": 350, "viva_voice": 500, "practical_guide": 700, "learning_roadmap": 350}
 # Typical output is well below the max_tokens cap; planning uses this share of the cap.
@@ -195,10 +195,22 @@ def stable_prefix(section: str, topic: str = "") -> str:
     return "\n".join(parts)
 
 
+# Where the learning roadmap begins. The level comes from the quiz score: below 50% Beginner, 50-84% Intermediate, 85% and above Expert.
+ROADMAP_START = {
+    "Beginner": "foundations. Phase 1 builds the basics, Phase 2 puts them into practice, Phase 3 reaches intermediate topics.",
+    "Intermediate": "intermediate. Do not repeat beginner basics. Phase 1 closes weak areas, Phase 2 applies them in practice, Phase 3 moves to advanced topics.",
+    "Expert": "advanced. Skip the fundamentals. The phases cover advanced topics, design trade-offs and expert-level practice.",
+}
+ROADMAP_START["Advanced"] = ROADMAP_START["Expert"]
+
+
 def build_section_prompt(section: str, topic: str, level: str, score: int) -> str:
     """Stable prefix first, request-specific tail last."""
     tail = (f"\n---\nTopic: {topic}\nLearner level: {level} (diagnostic score {score}/10)\n"
             f"Depth: {DEPTH.get(level, DEPTH['Intermediate'])}")
+    if section == "learning_roadmap":
+        tail += (f"\nStarting point: {ROADMAP_START.get(level, ROADMAP_START['Intermediate'])}"
+                 " Begin with any weak areas listed for this learner and do not re-teach their strong areas.")
     return stable_prefix(section, topic) + tail
 
 

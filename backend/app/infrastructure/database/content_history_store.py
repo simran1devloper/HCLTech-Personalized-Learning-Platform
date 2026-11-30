@@ -119,6 +119,14 @@ class ContentHistoryStore:
                                           S.c.learning_level == level, S.c.content_type == content_type).order_by(S.c.updated_at.desc()).limit(1)).first()
         return self._session(r) if r else None
 
+    def find_guide_for_quiz(self, user_id: str, attempt_id: str) -> dict | None:
+        """The learner's study guide made from this quiz, if there is one (the quiz is recorded in the session's profile)."""
+        with self.db.begin() as c:
+            rows = c.execute(select(S.c.id, S.c.context).where(S.c.user_id == user_id, S.c.deleted_at.is_(None), S.c.content_type == "study_guide")
+                             .order_by(S.c.updated_at.desc())).all()
+        found = next((r.id for r in rows if ((r.context or {}).get("profile") or {}).get("diagnostic_session_id") == attempt_id), None)
+        return self.get_session(user_id, found) if found else None
+
     def get_session(self, user_id: str, session_id: str, *, touch: bool = False, now: datetime | None = None) -> dict | None:
         with self.db.begin() as c:
             if touch:

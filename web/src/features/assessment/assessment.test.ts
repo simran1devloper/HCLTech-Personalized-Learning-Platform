@@ -45,22 +45,19 @@ describe('AssessmentResultsView', () => {
     expect(t).toContain('Recommended learning order'); expect(t).toContain('Prerequisites to refresh'); expect(t).toContain('Functions'); expect(t).toContain('A short assessment samples only part of a skill.')
     expect(t).toContain('Your answer'); expect(t).toContain('Correct answer'); expect(t).toContain('Tuples are immutable.')
   })
-  it('the plan button emits, also works after a result with no gaps, and becomes "Open" once a plan exists', async () => {
-    const w = mountView()
-    const cta = () => w.findAll('button').find((b) => b.text().includes('Generate My Personalized Learning Plan'))!
-    await cta().trigger('click'); expect(w.emitted('plan')).toHaveLength(1)
-    await w.findAll('button').find((b) => b.text().includes('Retake'))!.trigger('click'); expect(w.emitted('retake')).toHaveLength(1)
-    const none = mountView(result({ skill_gaps: gaps({ critical_gaps: [], weak_concepts: [], recommended_learning_order: [], unknown_concepts: [], recommended_sections: [], prerequisite_gaps: [] }) }))
-    const advanced = none.findAll('button').find((b) => b.text().includes('Generate My Personalized'))!
-    expect(advanced.attributes('disabled')).toBeUndefined(); expect(none.text()).toContain('No gaps were found. Generate an advanced plan')
-    await advanced.trigger('click'); expect(none.emitted('plan')).toHaveLength(1)
-    const empty = mountView(result({ concepts: [], skill_gaps: gaps({ critical_gaps: [], weak_concepts: [], recommended_learning_order: [], unknown_concepts: [], concepts: [] }) }))
-    expect(empty.findAll('button').find((b) => b.text().includes('Generate My Personalized'))!.attributes('disabled')).toBeDefined()
-    const linked = mountView(result({ learning_session_id: 's1' })); expect(linked.text()).toContain('Open my learning plan'); expect(linked.text()).not.toContain('Generate My Personalized')
-    await linked.findAll('button').find((b) => b.text().includes('Open my learning plan'))!.trigger('click'); expect(linked.emitted('openPlan')).toHaveLength(1)
+  it('offers one way to study material, whatever the score, even when an older plan exists', async () => {
+    const none = { critical_gaps: [], weak_concepts: [], recommended_learning_order: [], unknown_concepts: [], recommended_sections: [], prerequisite_gaps: [] }
+    for (const r of [result(), result({ score: 1, score_pct: 100, skill_gaps: gaps(none) }), result({ learning_session_id: 'old-plan' })]) {
+      const w = mountView(r)
+      const labels = w.findAll('button').map((b) => b.text())
+      expect(labels).toEqual(['Generate study material', 'Retake assessment'])
+      await w.findAll('button')[0].trigger('click'); expect(w.emitted('guide')).toHaveLength(1)
+    }
+    const w = mountView(); await w.findAll('button').find((b) => b.text().includes('Retake'))!.trigger('click'); expect(w.emitted('retake')).toHaveLength(1)
   })
+
   it('surfaces a plan error and an unanswered review item', () => {
-    const w = mount(AssessmentResultsView, { props: { result: result({ review: [{ question_id: 'q', prompt: 'P?', options: ['a', 'b'], selected: null, correct_options: [0], is_correct: false, explanation: 'Because.', concept: 'X', difficulty: 2 }] }), planError: 'This assessment found no skill gaps.' },
+    const w = mount(AssessmentResultsView, { props: { result: result({ review: [{ question_id: 'q', prompt: 'P?', options: ['a', 'b'], selected: null, correct_options: [0], is_correct: false, explanation: 'Because.', concept: 'X', difficulty: 2 }] }), guideError: 'This assessment found no skill gaps.' },
       global: { stubs: { EChart: true } } })
     expect(w.get('[role=alert]').text()).toContain('no skill gaps'); expect(w.text()).toContain('Not answered.')
   })

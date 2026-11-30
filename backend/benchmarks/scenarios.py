@@ -16,7 +16,7 @@ from app.core.container import get_container, reset_container  # noqa: E402
 from app.infrastructure.database.session import get_database  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 from app.observability.metrics import metrics  # noqa: E402
-from services import content_generation as cg  # noqa: E402
+from services import content_budget, content_generation as cg  # noqa: E402
 from services.content_service import stream_content  # noqa: E402
 
 USER = "bench-user"
@@ -26,6 +26,7 @@ LEVEL, SCORE = "Intermediate", 6
 def fresh_environment() -> None:
     """New process-like state: container, cache and database are recreated (an in-memory DB loses everything)."""
     reset_container()
+    content_budget.reset_speeds()     # a new process has not measured the model's speed yet
     get_container()
     with get_database().begin() as c:
         c.execute(text("INSERT INTO users (id,name,email,password_hash,created_at) VALUES (:i,'Bench User','bench@example.com','x','2026-01-01T00:00:00+00:00') "

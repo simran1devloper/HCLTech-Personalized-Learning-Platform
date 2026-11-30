@@ -61,7 +61,7 @@ class AssessmentCreateIn(BaseModel):
 
 
 class ContentIn(BaseModel):
-    type: Literal["focused", "guide"] = "focused"
+    type: Literal["focused", "guide"] = "guide"
 
 
 class QuestionOut(BaseModel):

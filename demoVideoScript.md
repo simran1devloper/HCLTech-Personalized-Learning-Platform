@@ -42,7 +42,7 @@
 
 ## 4. Assess & Learn: the quiz (1:55 – 3:00)
 
-**Show:** open **Assess & Learn**, type a skill, select 5 questions, click **Start**. Answer them, click **Submit**, and show the results. Point at **Generate My Personalized Learning Plan** and **Full study guide**.
+**Show:** open **Assess & Learn**, type a skill, select 5 questions, click **Start**. Answer them, click **Submit**, and show the results. Point at **Generate study material**.
 
 **Say:**
 > Assess and Learn is where learners test themselves and then study. They can pick a listed skill or type any topic. Answers are saved automatically, so a page refresh doesn't lose progress.
@@ -51,7 +51,7 @@
 >
 > Each result becomes evidence. Skill level is measured on a scale from zero to five, with a confidence score that shows how much evidence supports it. Recent and harder work counts for more.
 >
-> From the same result, the learner chooses a focused plan on their weak areas, or a full study guide. Someone who did well gets a more advanced plan.
+> From the same result, the learner generates study material. It includes a learning roadmap that starts at the right point for their score.
 
 ---
 
@@ -71,7 +71,7 @@
 **Say:**
 > All learning content opens in one workspace. I prepared this one earlier to save time.
 >
-> A full study guide includes a summary, key concepts, a detailed explanation, practical guidance, flashcards and recommendations. Learners can bookmark sections, add notes, mark what they've understood, check their knowledge and ask follow-up questions.
+> A study guide includes an overview, key concepts, a deep dive, practical guidance, a learning roadmap, flashcards and recommendations. Learners can bookmark sections, add notes, mark what they've understood, check their knowledge and ask follow-up questions.
 >
 > If one section fails to generate, only that section needs to be retried, and earlier versions are kept.
 

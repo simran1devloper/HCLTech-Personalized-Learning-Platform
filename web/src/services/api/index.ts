@@ -58,8 +58,8 @@ export const assessmentApi = {
   activeGeneration: (s: Sig = {}) => http<{ active: T.Assessment | null }>('/api/v1/assessments/generations/active', s),
   cancelGeneration: (id: string) => http<T.GenerationState>(`/api/v1/assessments/${id}/generation/cancel`, { method: 'POST' }),
   skillGaps: (id: string, s: Sig = {}) => http<T.SkillGapReport>(`/api/v1/assessments/${id}/skill-gaps`, s),
-  /** Creates (or reuses) the saved session for a focused plan or a full study guide; generation then runs on that session. */
-  content: (id: string, type: 'focused' | 'guide') => http<{ session_id: string; created: boolean; type: 'focused' | 'guide' }>(`/api/v1/assessments/${id}/content`, { method: 'POST', body: { type } }),
+  /** Creates (or reuses) this quiz's saved study guide; generation then runs on that session. */
+  content: (id: string) => http<{ session_id: string; created: boolean }>(`/api/v1/assessments/${id}/content`, { method: 'POST', body: { type: 'guide' } }),
 }
 export const questionBankApi = {
   skills: (qs?: string, s: Sig = {}) => http<{ items: T.BankSkill[]; total: number }>('/api/v1/assessment-question-bank/skills' + q({ q: qs }), s),

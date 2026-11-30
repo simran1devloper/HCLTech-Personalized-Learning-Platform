@@ -138,3 +138,46 @@ def test_knowledge_checks_never_count_even_through_the_quiz_endpoints(client):
     assert r["counted"] is False and client.get("/api/v1/proficiency", headers=h).json()["items"] == []
     assert client.get(A, headers=h).json()["total"] == 0
     assert client.post(f"{A}/{aid}/content", json={"type": "guide"}, headers=h).status_code == 404
+
+
+def _guide(client, h, right):
+    aid = client.post(A, json={"skill": "Python", "n_questions": 10}, headers=h).json()["assessment_id"]
+    answer(client, aid, h, right=right)
+    r = client.post(f"{A}/{aid}/content", json={}, headers=h)                        # the default is the full study guide
+    assert r.status_code == 201, r.text
+    return aid, r.json(), client.get(f"{CS}/{r.json()['session_id']}", headers=h).json()
+
+
+def test_each_quiz_gets_its_own_full_guide(client):
+    h = H()
+    first_quiz, first, guide = _guide(client, h, right=False)
+    assert [x["section_key"] for x in guide["sections"]] == cg.SECTION_NAMES and "learning_roadmap" in cg.SECTION_NAMES
+    assert client.post(f"{A}/{first_quiz}/content", json={}, headers=h).json() == {**first, "created": False}
+    second_quiz, second, newer = _guide(client, h, right=False)                       # same topic, same level, a new result
+    assert second["created"] and second["session_id"] != first["session_id"]
+    assert newer["context"]["profile"]["diagnostic_session_id"] == second_quiz
+    assert client.post(f"{A}/{first_quiz}/content", json={}, headers=h).json()["session_id"] == first["session_id"]   # the older one is still its own
+    assert client.get(CS, headers=h).json()["total"] == 2
+    other = H("learner-2")
+    assert client.post(f"{A}/{first_quiz}/content", json={}, headers=other).status_code == 404
+
+
+def test_the_roadmap_starts_where_the_quiz_score_puts_the_learner(client, monkeypatch):
+    prompts = []
+
+    async def section(sec, prompt):
+        from tests.unit.test_content_generation import good_output
+        if sec.name == "learning_roadmap":
+            prompts.append(prompt)
+        return good_output(sec), False
+    monkeypatch.setattr(cg, "_call_model", section)
+    for user, right, level, start in (("learner-low", False, "Beginner", "foundations"), ("learner-high", True, "Expert", "advanced. Skip the fundamentals")):
+        h = H(user)
+        _, out, guide = _guide(client, h, right=right)
+        assert guide["learning_level"] == level
+        sse(client.post(f"{CS}/{out['session_id']}/continue", headers=h).text)
+        assert f"Starting point: {start}" in prompts[-1] and f"Learner level: {level}" in prompts[-1]
+    from services import prompt_registry as pr
+    assert "Do not repeat beginner basics" in pr.build_section_prompt("learning_roadmap", "Python", "Intermediate", 7)
+    assert "Starting point" not in pr.build_section_prompt("summary", "Python", "Intermediate", 7)
+    assert "learning_roadmap" in pr.CORE_SECTIONS                                      # never postponed by the time budget

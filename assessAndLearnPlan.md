@@ -11,7 +11,9 @@
 | 4. One content step and workspace | Built |
 | 5. Clean up | Old web pages and client code removed; documents updated. **The older server routes (`/api/v1/diagnostic-study`, `/learning/*`) are kept** until the new flow is verified live |
 
-Decisions taken: every new quiz counts; both content types are offered; the name is "Assess & Learn"; four level bands; the admin Questions screen is restored, without its built-in / AI source filter. No database migration was needed.
+**Changed after release (replaces rules R6 and R2's content choice below):** there is one **Generate study material** button, which creates the full study guide. Each quiz has its own guide, and its learning roadmap starts according to the score. The focused plan is no longer offered in the web app; earlier plans remain in Content History.
+
+Decisions taken: every new quiz counts; the name is "Assess & Learn"; four level bands; the admin Questions screen is restored, without its built-in / AI source filter. No database migration was needed.
 
 ---
 

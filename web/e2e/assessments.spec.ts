@@ -3,7 +3,7 @@ import { expectNoA11yViolations, register } from './helpers'
 
 const startBtn = (page: Page) => page.getByRole('button', { name: 'Start', exact: true })
 
-test.describe('assessment: Start button → quiz → results → skill gaps → personalized plan', () => {
+test.describe('assessment: Start button → quiz → results → skill gaps → study guide', () => {
   test('Start creates a persisted attempt with the chosen skill and question count and opens the quiz with its questions', async ({ page }) => {
     await register(page); await page.goto('/assessments')
     await page.getByLabel('Skill or topic').fill('Python')
@@ -68,7 +68,7 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
     await page.getByRole('navigation', { name: 'Question navigation' }).getByRole('button').nth(1).click(); await expect(page.locator('fieldset input').nth(1)).toBeChecked()   // and question 2
   })
 
-  test('submit asks for confirmation, then shows score, concept chart, skill gaps and the plan CTA; the CTA creates a linked plan and generates it', async ({ page }) => {
+  test('submit asks for confirmation, then shows score, concept chart and skill gaps; Generate study material builds the full guide for this result', async ({ page }) => {
     await register(page); await page.goto('/assessments?skill=Python'); await startBtn(page).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)
     const attemptUrl = page.url()
@@ -88,18 +88,21 @@ test.describe('assessment: Start button → quiz → results → skill gaps → 
     await expect(page.getByRole('region', { name: 'Review answers' }).locator('li').first()).toContainText('Not answered')
     await expectNoA11yViolations(page, 'assessment results')
 
-    await page.getByRole('button', { name: 'Generate My Personalized Learning Plan' }).click()
+    await page.getByRole('button', { name: 'Generate study material' }).click()
     await expect(page).toHaveURL(/\/study\/learn\/[0-9a-f-]+/)
-    await expect(page.getByText(/Built from your Python quiz/)).toBeVisible()
-    await expect(page.getByRole('link', { name: 'View quiz results' })).toBeVisible()
+    const guideId = page.url().match(/learn\/([0-9a-f-]+)/)![1]
     await expect(page.getByRole('region', { name: 'Study material pipeline' }).getByText('Complete', { exact: true })).toBeVisible({ timeout: 30_000 })   // sections stream in and are persisted
-    await expect(page.getByRole('tab', { name: 'Your learning plan' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Practice and knowledge check' })).toBeVisible()
-    await expect(page.getByRole('tab', { name: 'Key concepts' })).toHaveCount(0)             // not the generic course tabs
-    await expectNoA11yViolations(page, 'learning plan in the workspace')
+    const contents = page.getByLabel('Study sidebar')                                      // the full study guide, not a gap-only plan
+    for (const t of ['Overview', 'Key Concepts', 'Deep Dive', 'Real-world', 'Interview Q&A', 'Implementation Guide', 'Roadmap', 'Flashcards', 'Recommendations']) {
+      await expect(page.getByRole('tab', { name: t, exact: true })).toBeVisible(); await expect(contents).toContainText(t)
+    }
+    await expect(page.getByRole('tab', { name: 'Your learning plan' })).toHaveCount(0)
+    await expectNoA11yViolations(page, 'study guide from a quiz')
 
-    await page.goto(attemptUrl)                                                              // the attempt now points at its plan; CTA becomes "Open"
-    await expect(page.getByRole('button', { name: 'Open my learning plan' })).toBeVisible(); await expect(page.getByRole('button', { name: 'Generate My Personalized Learning Plan' })).toHaveCount(0)
+    await page.goto(attemptUrl)                                                              // the same result reopens the same guide
+    await page.getByRole('button', { name: 'Generate study material' }).click()
+    await expect(page).toHaveURL(new RegExp(`/study/learn/${guideId}`))
+    await page.goto(attemptUrl)
     await page.getByRole('button', { name: 'Retake assessment' }).click()
     await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/); await expect(page).not.toHaveURL(attemptUrl); await expect(page.getByText('0 of 10 answered')).toBeVisible()
   })

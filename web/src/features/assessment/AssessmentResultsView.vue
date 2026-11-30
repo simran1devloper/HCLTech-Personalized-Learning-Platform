@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowRight, BookOpen, CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-vue-next'
+import { CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-vue-next'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -10,16 +10,10 @@ import { LEVEL_LABEL, LEVEL_TONE, conceptAccuracyOption, describeConcepts, forma
 import type { AssessmentResults } from '@/types/api'
 import { pct } from '@/utils/format'
 
-const props = defineProps<{ result: AssessmentResults; planLoading?: boolean; guideLoading?: boolean; planError?: string | null; retaking?: boolean }>()
-const emit = defineEmits<{ plan: []; guide: []; retake: []; openPlan: [] }>()
+const props = defineProps<{ result: AssessmentResults; guideLoading?: boolean; guideError?: string | null; retaking?: boolean }>()
+const emit = defineEmits<{ guide: []; retake: [] }>()
 const gaps = computed(() => props.result.skill_gaps)
 const concepts = computed(() => props.result.concepts ?? [])
-const hasGaps = computed(() => !!gaps.value && (gaps.value.recommended_learning_order.length > 0 || (gaps.value.unknown_concepts.length > 0 && (gaps.value.overall_score ?? 0) < 70)))
-// a plan is always possible once concepts were assessed: with no gaps it is an advanced one
-const canPlan = computed(() => hasGaps.value || (!!gaps.value && concepts.value.length > 0))
-const nextStep = computed(() => hasGaps.value ? 'A short plan covering only your gaps, with prerequisites, diagrams, code and practice.'
-  : canPlan.value ? 'No gaps were found. Generate an advanced plan to take these concepts further, or retake the assessment.'
-  : 'There is nothing to build a plan from yet. Retake the assessment.')
 const lang = computed(() => (['Python', 'Data Structures and Algorithms'].includes(props.result.skill ?? '') ? 'python' : props.result.skill === 'SQL' || props.result.skill === 'PostgreSQL' ? 'sql' : 'text'))
 const chosen = (r: { selected: unknown }, i: number) => (Array.isArray(r.selected) ? (r.selected as number[]).includes(i) : r.selected === i)
 </script>
@@ -66,12 +60,10 @@ const chosen = (r: { selected: unknown }, i: number) => (Array.isArray(r.selecte
 
     <Card class="flex flex-wrap items-center justify-between gap-3 p-5">
       <div class="min-w-0"><h2 class="text-base font-semibold">Your next step</h2>
-        <p class="text-sm text-muted-foreground">{{ nextStep }}</p>
-        <p v-if="planError" role="alert" class="mt-1 text-sm text-destructive">{{ planError }}</p></div>
+        <p class="text-sm text-muted-foreground">Study material matched to this result: overview, key concepts, deep dive, a learning roadmap, flashcards and more.</p>
+        <p v-if="guideError" role="alert" class="mt-1 text-sm text-destructive">{{ guideError }}</p></div>
       <div class="flex flex-wrap gap-2">
-        <Button v-if="result.learning_session_id" @click="emit('openPlan')"><ArrowRight /> Open my learning plan</Button>
-        <Button v-else :disabled="!canPlan" :loading="planLoading" @click="emit('plan')"><Sparkles /> Generate My Personalized Learning Plan</Button>
-        <Button variant="outline" :loading="guideLoading" @click="emit('guide')"><BookOpen /> Full study guide</Button>
+        <Button :loading="guideLoading" @click="emit('guide')"><Sparkles /> Generate study material</Button>
         <Button variant="outline" :loading="retaking" @click="emit('retake')"><RotateCcw /> Retake assessment</Button>
       </div>
     </Card>

@@ -76,15 +76,14 @@ onMounted(() => { window.addEventListener('online', onOnline); window.addEventLi
 onBeforeUnmount(() => { window.removeEventListener('online', onOnline); window.removeEventListener('keydown', onKey); clearTimeout(saveTimer); flush() })
 const savedLabel = computed(() => saveState.value === 'saving' ? 'Saving…' : saveState.value === 'error' ? 'Could not reach the server — answers are kept on this device and will retry'
   : saveState.value === 'saved' ? 'Answers saved' : draft.savedAt ? `Saved on this device at ${new Date(draft.savedAt).toLocaleTimeString()}` : 'Not saved yet')
-const planError = ref<string | null>(null)
-// one way to learning content: create (or reuse) the saved session, then the workspace writes what is missing
-const plan = useMutation({
-  mutationFn: (type: 'focused' | 'guide') => assessmentApi.content(id.value, type),
-  onMutate: () => { planError.value = null },
+const guideError = ref<string | null>(null)
+// this quiz's study guide: create (or reuse) the saved session, then the workspace writes what is missing
+const guide = useMutation({
+  mutationFn: () => assessmentApi.content(id.value),
+  onMutate: () => { guideError.value = null },
   onSuccess: (r) => { qc.invalidateQueries({ queryKey: ['assessment', id.value] }); qc.invalidateQueries({ queryKey: ['content-sessions'] }); router.push({ name: 'study-learn', params: { id: r.session_id }, query: { resume: '1' } }) },
-  onError: (e) => { planError.value = (e as Error).message },
+  onError: (e) => { guideError.value = (e as Error).message },
 })
-const openPlan = () => { const sid = result.value?.learning_session_id ?? detail.data.value?.learning_session_id; if (sid) router.push({ name: 'study-learn', params: { id: sid } }) }
 const retake = useMutation({
   mutationFn: () => assessmentApi.create({ skill: detail.data.value!.skill, n_questions: Math.min(20, Math.max(3, qs.value.length)) }, uuid()),
   onSuccess: (a) => { qc.invalidateQueries({ queryKey: ['assessments'] }); router.push({ name: 'assessment-run', params: { id: a.assessment_id } }) },
@@ -109,7 +108,7 @@ const codeLang = computed(() => (['Python', 'Data Structures and Algorithms'].in
       <template v-if="completed">
         <Skeleton v-if="results.isPending.value" class="h-40" />
         <ErrorState v-else-if="results.isError.value" :message="(results.error.value as Error).message" @retry="results.refetch()" />
-        <AssessmentResultsView v-else-if="result" :result="result" :plan-loading="plan.isPending.value && plan.variables.value === 'focused'" :guide-loading="plan.isPending.value && plan.variables.value === 'guide'" :plan-error="planError" :retaking="retake.isPending.value" @plan="plan.mutate('focused')" @guide="plan.mutate('guide')" @retake="retake.mutate()" @open-plan="openPlan" />
+        <AssessmentResultsView v-else-if="result" :result="result" :guide-loading="guide.isPending.value" :guide-error="guideError" :retaking="retake.isPending.value" @guide="guide.mutate()" @retake="retake.mutate()" />
       </template>
 
       <!-- In progress -->

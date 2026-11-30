@@ -29,8 +29,8 @@ def test_unknown_speed_or_fast_model_means_full_length_everywhere():
 
 
 def test_medium_speed_keeps_core_sections_whole_and_defers_optional_ones_in_priority_order():
-    # enough for the core guide (~3.2k expected tokens) plus roughly one optional section
-    plan = cb.plan_tokens(ALL, 600, 8.0)
+    # enough for the core guide, roadmap included (~3.7k expected tokens), plus roughly one optional section
+    plan = cb.plan_tokens(ALL, 600, 9.0)
     assert all(plan[n] == pr.SECTION_PROMPTS[n].max_tokens for n in pr.CORE_SECTIONS)
     deferred = [n for n in pr.OPTIONAL_SECTIONS if plan[n] is None]
     kept = [n for n in pr.OPTIONAL_SECTIONS if plan[n] is not None]
@@ -97,12 +97,13 @@ async def test_slow_model_finishes_a_useful_guide_and_defers_the_rest(monkeypatc
     seen, events = await run_all(monkeypatch, 600)
     sections = {e["data"]["name"]: e["data"] for e in events if e["event"] == "section"}
     assert set(sections) == set(cg.SECTION_NAMES)                        # every section is accounted for
-    for n in ("summary", "key_concepts", "flashcards", "recommendations", "agent_intro"):
-        assert sections[n]["ok"] and not sections[n].get("skipped")
+    for n in ("summary", "key_concepts", "flashcards", "learning_roadmap"):   # the roadmap comes with every guide this model can manage
+        assert sections[n]["ok"] and not sections[n].get("skipped"), n
     for n in pr.OPTIONAL_SECTIONS:                                       # deferred, flagged, and the model was never called for them
         assert sections[n]["skipped"] and not sections[n]["ok"] and n not in seen
     skipped_stage = [e["data"] for e in events if e["event"] == "stage" and e["data"]["status"] == "skipped"]
-    assert {s["id"] for s in skipped_stage} == {f"section:{n}" for n in pr.OPTIONAL_SECTIONS} and "on demand" in skipped_stage[0]["detail"]
+    deferred = {f"section:{n}" for n, d in sections.items() if d.get("skipped")}
+    assert {s["id"] for s in skipped_stage} == deferred >= {f"section:{n}" for n in pr.OPTIONAL_SECTIONS} and "on demand" in skipped_stage[0]["detail"]
 
 
 async def test_first_section_runs_at_full_size_then_later_ones_are_sized_from_measured_speed(monkeypatch):
