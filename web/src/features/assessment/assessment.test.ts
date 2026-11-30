@@ -45,14 +45,17 @@ describe('AssessmentResultsView', () => {
     expect(t).toContain('Recommended learning order'); expect(t).toContain('Prerequisites to refresh'); expect(t).toContain('Functions'); expect(t).toContain('A short assessment samples only part of a skill.')
     expect(t).toContain('Your answer'); expect(t).toContain('Correct answer'); expect(t).toContain('Tuples are immutable.')
   })
-  it('the plan button emits, is disabled when there is nothing to target, and becomes "Open" once a plan exists', async () => {
+  it('the plan button emits, also works after a result with no gaps, and becomes "Open" once a plan exists', async () => {
     const w = mountView()
     const cta = () => w.findAll('button').find((b) => b.text().includes('Generate My Personalized Learning Plan'))!
     await cta().trigger('click'); expect(w.emitted('plan')).toHaveLength(1)
     await w.findAll('button').find((b) => b.text().includes('Retake'))!.trigger('click'); expect(w.emitted('retake')).toHaveLength(1)
     const none = mountView(result({ skill_gaps: gaps({ critical_gaps: [], weak_concepts: [], recommended_learning_order: [], unknown_concepts: [], recommended_sections: [], prerequisite_gaps: [] }) }))
-    expect(none.findAll('button').find((b) => b.text().includes('Generate My Personalized'))!.attributes('disabled')).toBeDefined()
-    expect(none.text()).toContain('No gaps were found in this attempt')
+    const advanced = none.findAll('button').find((b) => b.text().includes('Generate My Personalized'))!
+    expect(advanced.attributes('disabled')).toBeUndefined(); expect(none.text()).toContain('No gaps were found. Generate an advanced plan')
+    await advanced.trigger('click'); expect(none.emitted('plan')).toHaveLength(1)
+    const empty = mountView(result({ concepts: [], skill_gaps: gaps({ critical_gaps: [], weak_concepts: [], recommended_learning_order: [], unknown_concepts: [], concepts: [] }) }))
+    expect(empty.findAll('button').find((b) => b.text().includes('Generate My Personalized'))!.attributes('disabled')).toBeDefined()
     const linked = mountView(result({ learning_session_id: 's1' })); expect(linked.text()).toContain('Open my learning plan'); expect(linked.text()).not.toContain('Generate My Personalized')
     await linked.findAll('button').find((b) => b.text().includes('Open my learning plan'))!.trigger('click'); expect(linked.emitted('openPlan')).toHaveLength(1)
   })

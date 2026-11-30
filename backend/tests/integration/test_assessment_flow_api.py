@@ -365,12 +365,34 @@ def test_generate_plan_is_idempotent_and_survives_double_click(client, llm):
     assert sessions["total"] == 1
 
 
-def test_a_perfect_attempt_has_nothing_to_target(client, llm):
+def test_a_perfect_attempt_gets_an_advanced_plan(client, monkeypatch):
+    rec = Recorder()
+    monkeypatch.setattr(cg, "_call_model", rec)
+    get_container().bank.call = NoLLM()
     aid = start(client, n=10).json()["assessment_id"]
-    client.post(f"{A}/{aid}/submit", json={"answers": answer_all(client, aid)}, headers=H())
+    result = client.post(f"{A}/{aid}/submit", json={"answers": answer_all(client, aid)}, headers=H()).json()
+    assert result["score_pct"] == 100.0 and not result["skill_gaps"]["recommended_learning_order"]
     r = client.post(f"{A}/{aid}/generate-learning-plan", headers=H())
-    assert r.status_code == 409 and "no skill gaps" in r.json()["error"]["message"].lower()
-    assert client.get("/api/v1/content-sessions", headers=H()).json()["total"] == 0
+    assert r.status_code == 201 and r.json()["created"] is True, r.text
+    plan = r.json()["plan"]
+    assert plan["focus"] == "advance" and plan["identified_skill_gaps"] == [] and plan["recommended_concepts"]
+    assert set(plan["recommended_concepts"]) <= {c["concept"] for c in result["concepts"]}
+    assert {s["priority"] for s in plan["sections"] if s["kind"] == "concept"} == {"stretch"}
+    sid = r.json()["session_id"]
+    assert "advanced learning plan" in client.get(f"/api/v1/content-sessions/{sid}", headers=H()).json()["title"]
+    ev = sse(client.post(f"/api/v1/content-sessions/{sid}/continue", headers=H()).text)
+    assert ev[-1][0] == "done" and ev[-1][1]["incomplete_sections"] == []
+    assert any("no skill gaps" in p for p in rec.prompts) and sum("Skip the basics" in p for p in rec.prompts) == len(plan["recommended_concepts"])
+
+
+def test_a_strong_attempt_with_a_few_mistakes_targets_those_first():
+    from services.learning_plan import build_plan
+    concept = lambda name, acc, n, level: {"concept": name, "accuracy": acc, "questions_attempted": n, "proficiency_level": level}  # noqa: E731
+    report = {"skill": "Python", "skill_id": "py", "overall_score": 85.0, "overall_level": "strong", "recommended_learning_order": [], "critical_gaps": [],
+              "unknown_concepts": ["OOP"], "strong_concepts": ["Basics"], "prerequisite_gaps": [],
+              "concepts": [concept("Basics", 1.0, 4, "strong"), concept("Async", 0.75, 4, "good"), concept("OOP", 0.0, 1, "unknown")]}
+    plan = build_plan(report, "a1")
+    assert plan["focus"] == "advance" and plan["recommended_concepts"] == ["OOP", "Async"]
 
 
 def test_plan_session_appears_in_content_history_search_by_gap_concept(client, llm):

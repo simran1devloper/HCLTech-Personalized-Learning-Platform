@@ -1,6 +1,7 @@
 """Assessment-driven learning plans: a targeted outline built from the skill-gap report (pure), and its generation through the content-history engine.
 
-The plan covers only identified gaps (plus prerequisite refreshers and a practice section) - never a generic full course. Sections are persisted
+The plan covers identified gaps (plus prerequisite refreshers and a practice section) - never a generic full course. A learner with no gaps gets an
+advanced plan on the assessed concepts instead, so a strong result never ends the learning journey. Sections are persisted
 independently in a normal content session (``metadata.plan`` + the assessment linkage), so history, resume, regenerate and versions all work unchanged."""
 from __future__ import annotations
 
@@ -23,35 +24,44 @@ LEVEL_FOR = {"strong": "Expert", "good": "Intermediate", "developing": "Intermed
 
 
 def build_plan(report: dict, attempt_id: str) -> dict:
-    """Structured outline from a gap report. Raises ConflictError when the assessment identified nothing to target."""
+    """Structured outline from a gap report. ``focus`` says what it targets:
+    'gaps' = concepts found weak; 'verify' = a weak overall result with too little evidence per concept; 'advance' = no gaps, so take the
+    assessed concepts further (those with any mistake first). Raises ConflictError only when the report holds no assessed concept."""
     order = list(report["recommended_learning_order"])[:MAX_GAP_SECTIONS]
     score = report.get("overall_score")
     # Concepts with too little evidence are only worth a plan when the overall result is weak; after a strong attempt they are just "not enough data".
     unknown = [] if order or (score is not None and score >= UNKNOWN_PLAN_BELOW) else [c for c in report.get("unknown_concepts", [])][:MAX_GAP_SECTIONS]
-    if not order and not unknown:
-        raise ConflictError("This assessment found no skill gaps to target. Take a longer assessment or a harder one to find areas to improve.")
     by = {c["concept"]: c for c in report["concepts"]}
+    focus, stretch = "gaps" if order else "verify", []
+    if not order and not unknown:
+        ranked = sorted(report["concepts"], key=lambda c: (c["accuracy"], c["concept"]))
+        stretch = [c["concept"] for c in ([c for c in ranked if c["accuracy"] < 1] or ranked)][:MAX_GAP_SECTIONS]
+        if not stretch:
+            raise ConflictError("This assessment has no answered concepts to build a plan from.")
+        focus = "advance"
     skill = report["skill"]
     sections: list[dict] = [{"key": "plan-overview", "title": "Your learning plan", "kind": "overview"}]
     for p in report.get("prerequisite_gaps", [])[:2]:
         sections.append({"key": f"prereq-{slug(p['name'])}", "title": f"Prerequisite refresher: {p['name']}", "kind": "prerequisite", "concept": p["name"]})
-    for k in order or unknown:
+    targets = order or unknown or stretch
+    for k in targets:
         c = by.get(k, {})
         sections.append({"key": f"gap-{slug(k)}", "title": k, "kind": "concept", "concept": k, "accuracy": c.get("accuracy"), "questions": c.get("questions_attempted"),
-                         "priority": "critical" if k in report["critical_gaps"] else "high" if order else "verify"})
+                         "priority": "critical" if k in report["critical_gaps"] else "high" if order else "stretch" if stretch else "verify"})
     sections.append({"key": "plan-practice", "title": "Practice and knowledge check", "kind": "practice"})
-    targets = order or unknown
-    return {"source_assessment_id": attempt_id, "target_skill_id": report["skill_id"], "skill": skill, "level": LEVEL_FOR.get(report["overall_level"], "Intermediate"),
+    objective = "Apply {k} in {skill} to advanced problems and explain the trade-offs" if stretch else "Explain {k} in {skill} and apply it to a realistic task"
+    return {"focus": focus, "source_assessment_id": attempt_id, "target_skill_id": report["skill_id"], "skill": skill, "level": LEVEL_FOR.get(report["overall_level"], "Intermediate"),
             "identified_skill_gaps": order, "critical_gaps": report["critical_gaps"], "unverified_concepts": unknown, "strong_concepts": report["strong_concepts"],
             "recommended_concepts": targets, "overall_score": report["overall_score"],
-            "learning_objectives": [f"Explain {k} in {skill} and apply it to a realistic task" for k in targets], "sections": sections}
+            "learning_objectives": [objective.format(k=k, skill=skill) for k in targets], "sections": sections}
 
 
 def create_plan_session(history: ContentHistoryStore, user_id: str, report: dict, attempt_id: str) -> dict:
     plan = build_plan(report, attempt_id)
-    title = f"{plan['skill']}: targeted learning plan"[:200]
+    kind = "advanced" if plan["focus"] == "advance" else "targeted"
+    title = f"{plan['skill']}: {kind} learning plan"[:200]
     return history.create_session(
-        user_id, f"{plan['skill']} targeted learning plan", plan["level"], [(s["key"], s["title"]) for s in plan["sections"]], content_type="course", title=title,
+        user_id, f"{plan['skill']} {kind} learning plan", plan["level"], [(s["key"], s["title"]) for s in plan["sections"]], content_type="course", title=title,
         description=f"Based on your {plan['skill']} assessment ({plan['overall_score']}%): " + ", ".join(plan["recommended_concepts"])[:300],
         request={"topic": plan["skill"], "level": plan["level"], "score": round((plan["overall_score"] or 0) / 10)},
         metadata_extra={"plan": plan, "source_assessment_id": attempt_id, "target_skill_id": plan["target_skill_id"], "identified_skill_gaps": plan["identified_skill_gaps"],
@@ -66,14 +76,22 @@ RULES = ("Use plain Markdown only (no HTML). Include, where they genuinely help:
 def section_prompt(plan: dict, sec: dict) -> str:
     base = f"You write one section of a personalized learning plan for a {plan['level']} learner who took a diagnostic assessment in {plan['skill']}.\n"
     k = sec["kind"]
-    if k == "overview":
+    advance = plan.get("focus") == "advance"        # plans saved before this field existed are gap plans
+    if k == "overview" and advance:
+        body = (f"SECTION: overview. The assessment found no skill gaps. Summarize in ~200 words how this plan takes the learner further, in this order: "
+                f"{', '.join(plan['recommended_concepts'])}. List the learning objectives. Add one Mermaid flowchart showing the learning order. Do not teach the concepts here.")
+    elif k == "overview":
         body = (f"SECTION: overview. Summarize in ~200 words why these concepts were chosen and the recommended learning order: {', '.join(plan['recommended_concepts'])}. "
                 f"Strong already: {', '.join(plan['strong_concepts']) or 'none identified'}. List the learning objectives. Add one Mermaid flowchart showing the learning order. Do not teach the concepts here.")
     elif k == "prerequisite":
         body = f"SECTION: prerequisite refresher for '{sec['concept']}' needed before the gaps below. Keep it short and practical (~300 words) with one example. {RULES}"
     elif k == "practice":
         body = (f"SECTION: practice. Create a mixed practice set covering ONLY these concepts: {', '.join(plan['recommended_concepts'])}. For each concept: one hands-on exercise and "
-                f"one knowledge-check question, answers under '### Answers'. No new theory.")
+                f"one knowledge-check question, answers under '### Answers'. No new theory." + (" Make every task challenging: the learner already does well." if advance else ""))
+    elif sec.get("priority") == "stretch":
+        acc = sec.get("accuracy")
+        body = (f"SECTION: concept '{sec['concept']}' (advanced; the learner already does well" + (f": accuracy {round(acc * 100)}% on {sec.get('questions')} questions" if acc is not None else "")
+                + f"). Skip the basics. Cover advanced use, edge cases, design trade-offs and mistakes experienced people make. {RULES}")
     else:
         acc = sec.get("accuracy")
         body = (f"SECTION: concept '{sec['concept']}' ({sec['priority']} priority" + (f"; assessment accuracy {round(acc * 100)}% on {sec.get('questions')} questions" if acc is not None else "")
