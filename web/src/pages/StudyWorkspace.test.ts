@@ -48,8 +48,8 @@ describe('restoring a saved session (refresh persistence)', () => {
     const { fetchSpy, mount } = setup({ state: { summary: { understood: true, opened_at: now }, key_concepts: { opened_at: now } } }); const { wrapper } = await mount()
     expect(wrapper.get('[data-test=topic]').text()).toBe('Agentic AI'); expect(wrapper.get('[data-test=career]').text()).toBe('DevOps Engineer'); expect(wrapper.get('[data-test=level]').text()).toBe('Expert')
     expect(wrapper.text()).toContain('Extra depth on your weak areas'); expect(wrapper.text()).toContain('Safety and reliability'); expect(wrapper.text()).toContain('Not re-teaching: Agent fundamentals')
-    expect(wrapper.get('[data-test=overall-pct]').text()).toBe('10%'); expect(wrapper.get('[data-test=reading-pct]').text()).toBe('20%'); expect(wrapper.get('[data-test=completed]').text()).toBe('1 / 10')
-    expect(wrapper.text()).toContain('Table of Contents'); expect(wrapper.text()).toContain('2 of 9 sections read'); expect(wrapper.findAll('[role=tab]')).toHaveLength(10)
+    expect(wrapper.get('[data-test=overall-pct]').text()).toBe('11%'); expect(wrapper.get('[data-test=reading-pct]').text()).toBe('22%'); expect(wrapper.get('[data-test=completed]').text()).toBe('1 / 9')
+    expect(wrapper.text()).toContain('Table of Contents'); expect(wrapper.text()).toContain('2 of 9 sections read'); expect(wrapper.findAll('[role=tab]')).toHaveLength(9)
     expect(wrapper.text()).toContain('9 of 9 sections ready'); expect(fetchSpy).not.toHaveBeenCalled()
   })
   it('contains nothing specific to any career: a different goal and topic render the same way', async () => {
@@ -156,13 +156,13 @@ describe('reading state is saved, not just displayed', () => {
     expect(spies.setState).toHaveBeenCalledWith('s1', 'summary', { opened: true }); expect(spies.setState.mock.calls.filter((c) => c[2].opened && c[1] === 'summary')).toHaveLength(1)
     await btn(wrapper, 'Bookmark').trigger('click'); await flushPromises(); expect(spies.setState).toHaveBeenCalledWith('s1', 'summary', { bookmarked: true }); expect(wrapper.text()).toContain('Bookmarked')
     await btn(wrapper, 'Mark as Understood').trigger('click'); await flushPromises(); expect(spies.setState).toHaveBeenCalledWith('s1', 'summary', { understood: true })
-    expect(wrapper.text()).toContain('Understood'); expect(wrapper.get('[data-test=completed]').text()).toBe('1 / 10')
-    await btn(wrapper, 'Understood').trigger('click'); await flushPromises(); expect(spies.setState).toHaveBeenCalledWith('s1', 'summary', { understood: false }); expect(wrapper.get('[data-test=completed]').text()).toBe('0 / 10')
+    expect(wrapper.text()).toContain('Understood'); expect(wrapper.get('[data-test=completed]').text()).toBe('1 / 9')
+    await btn(wrapper, 'Understood').trigger('click'); await flushPromises(); expect(spies.setState).toHaveBeenCalledWith('s1', 'summary', { understood: false }); expect(wrapper.get('[data-test=completed]').text()).toBe('0 / 9')
   })
   it('a failed save is rolled back and reported (nothing is silently lost)', async () => {
     const { spies, mount } = setup(); const { wrapper } = await mount(); spies.setState.mockRejectedValueOnce(new ApiError('save failed', 500))
     await btn(wrapper, 'Mark as Understood').trigger('click'); await flushPromises(); await new Promise((r) => setTimeout(r, 20)); await flushPromises()
-    expect(wrapper.get('[data-test=completed]').text()).toBe('0 / 10'); expect(wrapper.text()).toContain('Mark as Understood')
+    expect(wrapper.get('[data-test=completed]').text()).toBe('0 / 9'); expect(wrapper.text()).toContain('Mark as Understood')
   })
   it('notes autosave (debounced) to the session and come back after a refresh', async () => {
     const { spies, mount } = setup({ state: { summary: { note: 'remember decorators', opened_at: now } } }); const { wrapper } = await mount()

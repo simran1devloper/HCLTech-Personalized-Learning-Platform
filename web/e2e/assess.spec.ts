@@ -33,6 +33,17 @@ test.describe('Assess & Learn: one path for any topic', () => {
     await other.close()
   })
 
+  test('a tab left open across a redeploy still opens the quiz', async ({ page }) => {
+    await register(page); await page.goto('/assessments')
+    let missing = 0   // the quiz page's file from the old build is gone once; after a reload the current one is served
+    await page.route('**/assets/AssessmentRunPage-*.js', (route) => (missing++ ? route.continue() : route.fulfill({ status: 404, body: 'Not found' })))
+    await page.getByLabel('Skill or topic').fill('Python')
+    await startBtn(page).click()
+    await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)
+    await expect(page.locator('fieldset input, textarea').first()).toBeVisible()
+    expect(missing).toBe(2)
+  })
+
   test('input validation, one menu entry, and old Diagnostic Study links', async ({ page }) => {
     await register(page); await page.goto('/study?topic=Go%20channels')
     await expect(page).toHaveURL(/\/assessments\?topic=Go/); await expect(page.getByLabel('Skill or topic')).toHaveValue('Go channels')
