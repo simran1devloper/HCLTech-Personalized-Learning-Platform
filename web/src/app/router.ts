@@ -30,7 +30,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/admin/performance/:id', name: 'admin-learner', component: () => import('@/pages/admin/AdminLearnerPage.vue'), meta: { title: 'Learner performance', roles: ['admin'] } },
   { path: '/admin/skills', name: 'admin-skills', component: () => import('@/pages/admin/AdminSkillsPage.vue'), meta: { title: 'Manage skills', roles: ['admin', 'reviewer'] } },
   { path: '/admin/career-roles', name: 'admin-roles', component: () => import('@/pages/admin/AdminRolesPage.vue'), meta: { title: 'Career roles', roles: ['admin', 'reviewer'] } },
-  { path: '/admin/questions', name: 'admin-questions', component: () => import('@/pages/admin/AdminQuestionsPage.vue'), meta: { title: 'Questions', roles: ['admin', 'reviewer'] } },
+  // { path: '/admin/questions', name: 'admin-questions', component: () => import('@/pages/admin/AdminQuestionsPage.vue'), meta: { title: 'Questions', roles: ['admin', 'reviewer'] } },
   { path: '/admin/audit', name: 'admin-audit', component: () => import('@/pages/admin/AdminAuditPage.vue'), meta: { title: 'Audit log', roles: ['admin'] } },
   { path: '/:pathMatch(.*)*', name: 'not-found', component: () => import('@/pages/NotFoundPage.vue'), meta: { title: 'Not found' } },
 ]

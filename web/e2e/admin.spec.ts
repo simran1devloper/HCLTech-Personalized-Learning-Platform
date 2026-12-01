@@ -68,7 +68,7 @@ test.describe('administration', () => {
     await expectNoA11yViolations(page, 'audit log')
   })
 
-  test('a reviewer adds a skill and a career role, moderates a question, and a learner can choose the new role', async ({ page }) => {
+  test('a reviewer adds a skill and a career role, and a learner can choose the new role', async ({ page }) => {
     const email = await register(page, 'E2E Reviewer'); grant(email, 'reviewer')
     await signOut(page); await signIn(page, email)
     await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0)
@@ -90,14 +90,15 @@ test.describe('administration', () => {
     await expect(page.getByRole('heading', { name: 'E2E Quality Engineer' })).toBeVisible()
     await expectNoA11yViolations(page, 'career roles')
 
-    await page.getByRole('link', { name: 'Questions' }).click()
-    await page.getByRole('button', { name: 'Edit' }).first().click()
-    const form = page.getByTestId('question-form')
-    await form.locator('textarea[name=question_text]').fill('Edited by a reviewer: which option is correct here?')
-    await form.getByRole('button', { name: 'Save' }).click(); await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByText('Edited by a reviewer: which option is correct here?')).toBeVisible()
-    await page.getByRole('button', { name: 'Retire' }).first().click(); await expect(page.getByRole('cell', { name: 'retired' }).first()).toBeVisible()
-    await expectNoA11yViolations(page, 'questions')
+    // The Questions screen is commented out (router.ts, useNav.ts); restore these steps with it.
+    // await page.getByRole('link', { name: 'Questions' }).click()
+    // await page.getByRole('button', { name: 'Edit' }).first().click()
+    // const form = page.getByTestId('question-form')
+    // await form.locator('textarea[name=question_text]').fill('Edited by a reviewer: which option is correct here?')
+    // await form.getByRole('button', { name: 'Save' }).click(); await expect(page.getByRole('dialog')).toHaveCount(0)
+    // await expect(page.getByText('Edited by a reviewer: which option is correct here?')).toBeVisible()
+    // await page.getByRole('button', { name: 'Retire' }).first().click(); await expect(page.getByRole('cell', { name: 'retired' }).first()).toBeVisible()
+    // await expectNoA11yViolations(page, 'questions')
 
     await signOut(page); await register(page)
     await page.getByRole('button', { name: /goal/i }).first().click()

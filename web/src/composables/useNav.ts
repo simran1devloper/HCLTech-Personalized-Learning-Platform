@@ -17,7 +17,7 @@ export const ADMIN_NAV: (NavItem & { roles: string[] })[] = [
   { name: 'admin-performance', label: 'Compare learners', icon: Trophy, keywords: 'admin performance ranking better', roles: ['admin'] },
   { name: 'admin-skills', label: 'Manage skills', icon: Wrench, keywords: 'admin reviewer catalogue prerequisites', roles: ['admin', 'reviewer'] },
   { name: 'admin-roles', label: 'Career roles', icon: Briefcase, keywords: 'admin reviewer job requirements', roles: ['admin', 'reviewer'] },
-  { name: 'admin-questions', label: 'Questions', icon: FileQuestion, keywords: 'admin reviewer moderation retire', roles: ['admin', 'reviewer'] },
+  // { name: 'admin-questions', label: 'Questions', icon: FileQuestion, keywords: 'admin reviewer moderation retire', roles: ['admin', 'reviewer'] },
   { name: 'admin-audit', label: 'Audit log', icon: ScrollText, keywords: 'admin history changes', roles: ['admin'] },
 ]
 export const adminNav = (roles: string[] | null) => ADMIN_NAV.filter((n) => n.roles.some((r) => roles?.includes(r)))
