@@ -36,6 +36,7 @@ const submit = handleSubmit(async (v) => {
       <FormField v-slot="{ id, describedBy, invalid }" label="Password" :error="errors.password">
         <Input :id="id" v-model="password" v-bind="pwAttrs" type="password" autocomplete="current-password" :aria-invalid="invalid" :aria-describedby="describedBy" />
       </FormField>
+      <p class="text-right text-sm"><RouterLink class="text-primary underline" :to="{ name: 'forgot-password' }">Forgot password?</RouterLink></p>
       <p v-if="formError" role="alert" class="rounded-md bg-destructive/10 p-2.5 text-sm text-destructive">{{ formError }}</p>
       <Button type="submit" class="w-full" :loading="isSubmitting">Sign in</Button>
     </form>

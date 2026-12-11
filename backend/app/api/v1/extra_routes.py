@@ -79,8 +79,11 @@ def _summary(c: Container, user: str) -> dict:
     done = [{"completed_at": a.completed_at or a.started_at, "skill_id": a.skill_id, "n_questions": len(a.question_ids),
              "score": round(sum(r["earned"] for r in a.results) / len(a.results), 3)}
             for a in attempts if a.status == "completed" and a.results]
+    # completion is about the current career goal; plans kept for earlier goals are not added to it
+    plans, goals = c.store.list_roadmaps(user), c.store.list_goals(user)
+    current = [r for r in plans if r.goal == goals[-1]["role_slug"]] if goals else plans
     rms = [{"roadmap_id": r.roadmap_id, "goal": r.goal, "version": r.version,
-            "done": sum(m.status in _DONE for m in _live(r)), "total": len(_live(r))} for r in c.store.list_roadmaps(user)]
+            "done": sum(m.status in _DONE for m in _live(r)), "total": len(_live(r))} for r in current[:1]]
     return build_summary(attempts=done, snapshots=c.store.snapshots(user), estimates=c.store.estimates(user),
                          roadmaps=rms, skill_names=_names(c), now=now)
 
@@ -88,7 +91,9 @@ def _summary(c: Container, user: str) -> dict:
 def _readiness_trend(c: Container, user: str, role, max_points: int = 30) -> list[dict]:
     """Readiness replayed as-of each snapshot date, using the latest snapshot per skill known at that time."""
     from app.domains.learning_intelligence.proficiency import ProficiencyEstimate
+    from app.domains.skill_intelligence.mastery import readiness_value
     snaps = c.store.snapshots(user)
+    targets = c.careers.targets_for(role)     # once, not once per date
     dates = sorted({r["snapshot_at"][:10] for r in snaps})[-max_points:]
     out = []
     for d in dates:
@@ -98,13 +103,18 @@ def _readiness_trend(c: Container, user: str, role, max_points: int = 30) -> lis
                 latest[r["skill_id"]] = r
         est = {sid: ProficiencyEstimate(skill_id=sid, proficiency_score=r["proficiency_score"], confidence_score=r["confidence_score"],
                                         evidence_count=r["evidence_count"], last_assessed_at=None) for sid, r in latest.items()}
-        rep = c.careers.readiness(role, est)
-        out.append({"date": d, "readiness": rep.readiness, "evidence_confidence": rep.evidence_confidence})
+        readiness, confidence = readiness_value(targets, est)
+        out.append({"date": d, "readiness": readiness, "evidence_confidence": confidence})
     return out
 
 
 @router.get("/analytics/summary", tags=["analytics"])
 def analytics_summary(user: str = U, c: Container = C):
+    with c.store.db.reading():
+        return _analytics(c, user)
+
+
+def _analytics(c: Container, user: str) -> dict:
     s = _summary(c, user)
     goals = c.store.list_goals(user)
     s["career"] = None

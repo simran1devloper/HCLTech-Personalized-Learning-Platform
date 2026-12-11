@@ -111,6 +111,9 @@ def get_assessment_results(c: Container, user: str, a: AssessmentArgs, _key: str
 
 def get_roadmap(c: Container, user: str, _a: NoArgs, _key: str) -> dict:
     rms = c.store.list_roadmaps(user)
+    goals = c.store.list_goals(user)
+    if goals:
+        rms.sort(key=lambda r: r.goal != goals[-1]["role_slug"])
     if not rms:
         return result("roadmap", "Your roadmap", {}, link="/roadmap", link_label="Open Roadmap", empty="You do not have a roadmap yet. Ask me to create one.")
     return _roadmap_card(c, rms[0], "Your roadmap")

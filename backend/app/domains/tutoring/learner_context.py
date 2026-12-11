@@ -108,6 +108,9 @@ def gather(c: Container, user: str, cls: Classification, *, career: str | None =
             add("gaps", f"Recommended next skill (computed from skill data): {skills[rep.recommended_next].name}", 0.85)
     if "roadmap" in need:
         rms = c.store.list_roadmaps(user)
+        goals = c.store.list_goals(user)
+        if goals:                                      # the current goal's roadmap first, not just the newest one
+            rms.sort(key=lambda r: r.goal != goals[-1]["role_slug"])
         if rms:
             rm = rms[0]
             live = [m for m in rm.milestones if m.status != ItemStatus.SUPERSEDED]

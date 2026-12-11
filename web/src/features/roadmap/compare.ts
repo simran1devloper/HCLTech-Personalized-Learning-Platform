@@ -19,15 +19,29 @@ export function compareVersions(a: Roadmap, b: Roadmap): VersionDiff {
   }
 }
 
-/** Groups milestones into estimated N-week blocks from backend-provided hours (scheduling view only). */
-export function weekBlocks(r: Roadmap, blockWeeks = 4): { label: string; items: Milestone[] }[] {
-  const per = Math.max(0.5, r.hours_per_week) * blockWeeks
-  const blocks = new Map<number, Milestone[]>()
-  let acc = 0
-  for (const m of live(r).sort((x, y) => x.order - y.order)) {
-    const idx = Math.floor(acc / per)
-    blocks.set(idx, [...(blocks.get(idx) ?? []), m])
-    if (m.status !== 'completed' && m.status !== 'skipped_mastered') acc += m.estimated_hours
+type Scheduled = { order: number; estimated_hours: number; status: string }
+export interface WeekBlock<M> { label: string; scheduled: boolean; items: { m: M; weeks: string | null }[] }
+
+const range = (a: number, b: number) => (a === b ? `Week ${a}` : `Weeks ${a}–${b}`)
+
+/** Schedules open milestones one after another at the learner's weekly hours: each gets the weeks it really spans, and they are grouped
+ *  by the N-week block they start in. Finished milestones take no time and are listed first. */
+export function weekBlocks<M extends Scheduled>(milestones: M[], hoursPerWeek: number, blockWeeks = 4): WeekBlock<M>[] {
+  const per = Math.max(0.5, hoursPerWeek)
+  const done: WeekBlock<M>['items'] = []
+  const blocks = new Map<number, { m: M; start: number; end: number }[]>()
+  let hours = 0
+  for (const m of [...milestones].sort((x, y) => x.order - y.order)) {
+    if (m.status === 'completed' || m.status === 'skipped_mastered') { done.push({ m, weeks: null }); continue }
+    const start = Math.floor(hours / per) + 1
+    hours += m.estimated_hours
+    const end = Math.max(start, Math.ceil(hours / per - 1e-9))
+    const idx = Math.floor((start - 1) / blockWeeks)
+    blocks.set(idx, [...(blocks.get(idx) ?? []), { m, start, end }])
   }
-  return [...blocks].sort((x, y) => x[0] - y[0]).map(([i, items]) => ({ label: `Weeks ${i * blockWeeks + 1}–${(i + 1) * blockWeeks}`, items }))
+  const planned = [...blocks.values()].map((items) => ({
+    label: range(items[0].start, Math.max(...items.map((i) => i.end))), scheduled: true,
+    items: items.map((i) => ({ m: i.m, weeks: range(i.start, i.end) })),
+  }))
+  return done.length ? [{ label: 'Completed', scheduled: false, items: done }, ...planned] : planned
 }

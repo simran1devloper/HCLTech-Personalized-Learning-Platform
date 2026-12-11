@@ -1,6 +1,7 @@
 """v1 REST API. Thin controllers: validation + authorization here, logic in domains."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -11,15 +12,17 @@ from app.core.container import Container, get_container
 from app.core.exceptions import NotFoundError
 from app.core.security import idempotency, idempotency_key, rate_limited_user
 from app.domains.learning_intelligence.skill_gap import analyze
-from app.domains.roadmap_engine.engine import complete_milestone, generate, recompile
+from app.domains.roadmap_engine.engine import complete_milestone
+from app.domains.roadmap_engine.progress import build_progress, ensure_roadmap, live_roadmap, replan, roadmap_for
 
 router = APIRouter(prefix="/api/v1")
+log = logging.getLogger(__name__)
 C = Depends(get_container)
 U = Depends(rate_limited_user)
 
 
-def _skill_out(c: Container, s) -> SkillOut:
-    g = c.registry.graph()
+def _skill_out(c: Container, s, g=None) -> SkillOut:
+    g = g or c.registry.graph()
     return SkillOut(**s.model_dump(mode="json", exclude={"created_at", "updated_at", "estimated_hours"}),
                     prerequisites=sorted(g.direct_prerequisites(s.skill_id)))
 
@@ -36,7 +39,8 @@ def _skill_or_404(c: Container, text: str):
 def list_skills(category: str | None = None, q: str | None = Query(None, max_length=80), status: str | None = None,
                 offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200), user: str = U, c: Container = C):
     items, total = c.registry.repo.list(category=category, status=status, q=q, offset=offset, limit=limit)
-    return Page(items=[_skill_out(c, s) for s in items], total=total, offset=offset, limit=limit)
+    g = c.registry.graph()                  # one read for the whole page of skills
+    return Page(items=[_skill_out(c, s, g) for s in items], total=total, offset=offset, limit=limit)
 
 
 @router.get("/skills/{skill_id}", response_model=SkillOut, tags=["skills"])
@@ -67,7 +71,12 @@ def create_goal(body: GoalIn, user: str = U, c: Container = C):
         raise NotFoundError("unknown career role")
     goal = {"goal_id": str(uuid4()), "role_slug": body.role_slug, "hours_per_week": body.hours_per_week,
             "created_at": datetime.now(timezone.utc).isoformat()}
-    return c.store.add_goal(user, goal)
+    saved = c.store.add_goal(user, goal)
+    try:
+        ensure_roadmap(c, user, body.role_slug, body.hours_per_week)   # the roadmap always follows the saved goal
+    except Exception:  # noqa: BLE001 - the goal is saved; the roadmap page can still generate it
+        log.exception("could not prepare the roadmap for a new goal")
+    return saved
 
 
 @router.get("/goals", tags=["goals"])
@@ -102,6 +111,15 @@ def skill_gaps(role: str = Query(..., max_length=80), user: str = U, c: Containe
 
 
 # ---------------- roadmaps ----------------
+@router.get("/careers/{slug}/roadmap", tags=["roadmaps"])
+def career_roadmap(slug: str, user: str = U, c: Container = C):
+    """The learner's roadmap for any career, computed on request. Saving a goal is what stores a plan."""
+    role = c.careers.get_role(slug)
+    if not role:
+        raise NotFoundError("unknown career role")
+    return live_roadmap(c, user, role)
+
+
 def _skills(c): return {s.skill_id: s for s in c.registry.repo.list(limit=100000)[0]}
 
 
@@ -114,14 +132,13 @@ def _own_roadmap(c: Container, user: str, rid: str):
 
 @router.post("/roadmaps/generate", status_code=201, tags=["roadmaps"])
 def generate_roadmap(body: RoadmapGenerateIn, user: str = U, c: Container = C, key: str | None = Depends(idempotency_key)):
+    """One roadmap per career: created the first time, otherwise the existing one is brought up to date and returned."""
     if (cached := idempotency.get(user, "roadmaps", key)) is not None:
         return cached
     role = c.careers.get_role(body.role_slug)
     if not role:
         raise NotFoundError("unknown career role")
-    rm = generate(user, role.slug, c.careers.targets_for(role), c.store.estimates(user), _skills(c), c.registry.graph(),
-                  hours_per_week=body.hours_per_week)
-    c.store.save_roadmap(rm)
+    rm = ensure_roadmap(c, user, role.slug, body.hours_per_week)
     idempotency.put(user, "roadmaps", key, rm)
     return rm
 
@@ -137,15 +154,25 @@ def get_roadmap(roadmap_id: str, version: int | None = None, user: str = U, c: C
     return v
 
 
+@router.get("/roadmaps/{roadmap_id}/progress", tags=["roadmaps"])
+def roadmap_progress(roadmap_id: str, user: str = U, c: Container = C):
+    """Checklist, status and totals for every milestone, derived from stored records. ``active`` means the current goal's roadmap."""
+    if roadmap_id == "active":
+        goals = c.store.list_goals(user)
+        rm = roadmap_for(c, user, goals[-1]["role_slug"]) if goals else None
+        if not rm:
+            raise NotFoundError("no roadmap for the current goal")
+    else:
+        rm = _own_roadmap(c, user, roadmap_id)[-1]
+    with c.store.db.reading():
+        return build_progress(c, user, rm)
+
+
 @router.post("/roadmaps/{roadmap_id}/replan", tags=["roadmaps"])
 def replan_roadmap(roadmap_id: str, user: str = U, c: Container = C):
-    versions = _own_roadmap(c, user, roadmap_id)
-    prev = versions[-1]
-    role = c.careers.get_role(prev.goal)
-    new, diff = recompile(prev, c.careers.targets_for(role), c.store.estimates(user), _skills(c), c.registry.graph())
-    if new is not prev:
-        c.store.save_roadmap(new)  # new immutable version; history retained
-    return {"roadmap": new, "changed": diff.changed, "diff": diff}
+    prev = _own_roadmap(c, user, roadmap_id)[-1]
+    new, diff = replan(c, user, prev, reason="Re-planned")     # a change is stored as a new version; history is retained
+    return {"roadmap": new, "changed": new.version != prev.version, "diff": diff}
 
 
 @router.post("/roadmaps/{roadmap_id}/milestones/{item_id}/complete", tags=["roadmaps"])

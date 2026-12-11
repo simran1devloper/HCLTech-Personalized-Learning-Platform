@@ -66,10 +66,9 @@ test.describe('learning journey (real backend)', () => {
     await page.locator('input[name=role][value=ai-engineer]').check(); await page.getByRole('button', { name: 'Save goal' }).click()
     await expect(page.getByText('AI Engineer').first()).toBeVisible()
 
-    await page.goto('/roadmap'); await page.getByRole('button', { name: 'Generate roadmap' }).click()
-    await expect(page.getByRole('heading', { name: 'Weeks 1–4 (estimated)' })).toBeVisible()
-    await expect(page.getByText('Completion: proficiency ≥').first()).toBeVisible()
-    await page.getByRole('button', { name: 'Re-plan' }).click(); await expect(page.getByText(/No changes needed/)).toBeVisible()
+    await page.goto('/roadmap')
+    await expect(page.getByRole('heading', { name: /^Weeks 1–\d+ \(estimated\)$/ })).toBeVisible()
+    await expect(page.getByText('Skill level confirmed').first()).toBeVisible()
 
     await page.goto('/assessments?skill=Python'); await page.getByLabel('Questions').selectOption('3')
     await page.getByRole('button', { name: 'Start', exact: true }).click(); await expect(page).toHaveURL(/\/assessments\/[0-9a-f-]+$/)

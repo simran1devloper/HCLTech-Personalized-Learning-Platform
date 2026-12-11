@@ -42,7 +42,8 @@ class EvidenceIn(BaseModel):
 @router.get("/careers/{slug}/skill-graph", response_model=CareerSkillGraph)
 def career_skill_graph(slug: str, user: str = U, c: Container = C):
     """Nodes (skills in the career + their prerequisites), edges, statuses, metrics and recommendations in ONE round trip."""
-    return _svc(c).career_graph(user, slug)
+    with c.store.db.reading():
+        return _svc(c).career_graph(user, slug)
 
 
 @router.get("/skill-graph", response_model=CareerSkillGraph)

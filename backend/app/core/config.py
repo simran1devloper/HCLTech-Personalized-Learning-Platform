@@ -104,6 +104,12 @@ class AppSettings(BaseSettings):
     AUTH_RATE_LIMIT_PER_MINUTE: int = 10        # sign-in attempts per account per minute; per network address it is 6x this
     GENERATION_RATE_LIMIT_PER_MINUTE: int = 10  # AI generation requests per learner per route per minute (/learning)
     ADMIN_SESSION_HOURS: int = 8                # admin and reviewer screens need a sign-in no older than this
+    # Forgot-password email. For Gmail, SMTP_PASSWORD is an App Password, not the account password.
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    APP_URL: str = "http://localhost:5173"      # the web app's address, used in emailed links
     SEARCH_PROVIDER: str = ""  # optional external search; empty = disabled
 
     @property

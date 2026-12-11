@@ -2,7 +2,6 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useFullscreen } from '@vueuse/core'
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
 import { Briefcase, FilterX, LayoutList, Network, Search, Target } from 'lucide-vue-next'
 import Button from '@/components/ui/Button.vue'
@@ -20,17 +19,19 @@ import StatusLegend from '@/features/skills/StatusLegend.vue'
 import { bestMatch, buildIndex, filtersActive, highlightFor, matchesQuery, searchMatches, visibleSubgraph } from '@/features/skills/graph'
 import { useDebounced } from '@/composables/useDebounced'
 import { useCareerGraph, useGoals, useRoles, useSkillDetail } from '@/composables/queries'
+import { useSaveGoal } from '@/composables/useSaveGoal'
 import { ALL_SKILLS, careerApi } from '@/services/api'
 import { useSkillExplorerStore } from '@/stores/skillExplorer'
 import type { SkillStatus } from '@/types/api'
 import { categoryLabel } from '@/features/skills/status'
 
-const route = useRoute(); const router = useRouter(); const qc = useQueryClient()
+const route = useRoute(); const router = useRouter()
 const ex = useSkillExplorerStore()
 const rolesQ = useRoles(); const goalsQ = useGoals()
 
-// ---- which career is being explored: ?role= (shareable) > this session's choice > the learner's latest goal
+// ---- which career is being explored: ?role= (shareable) > browsing choice made since the goal was last saved > the learner's latest goal
 const goalRole = computed(() => goalsQ.data.value?.at(-1)?.role_slug)
+watch(() => goalsQ.data.value && (goalsQ.data.value.at(-1)?.goal_id ?? null), (id) => { if (id !== undefined) ex.followGoal(id) }, { immediate: true })
 // No goal yet -> the career-agnostic view of every skill (still useful, and what a deep link to any skill needs). Wait for the goal before fetching anything.
 const role = computed(() => ex.role ?? (goalsQ.isPending.value ? undefined : goalRole.value ?? ALL_SKILLS))
 const careerChosen = computed(() => !!role.value && role.value !== ALL_SKILLS)
@@ -93,11 +94,9 @@ const revise = (id: string) => router.push({ name: 'assessments', query: { ...ct
 const assess = (id: string) => router.push({ name: 'assessments', query: { skill: index.value.byId.get(id)?.name ?? id } })
 function act(id: string, action: string) { action === 'revise' ? revise(id) : action === 'take_assessment' ? assess(id) : start(id) }
 
-const setGoal = useMutation({
-  mutationFn: () => careerApi.createGoal({ role_slug: role.value!, hours_per_week: goalsQ.data.value?.at(-1)?.hours_per_week ?? 5 }),
-  onSuccess: () => { qc.invalidateQueries({ queryKey: ['goals'] }); qc.invalidateQueries({ queryKey: ['analytics'] }); ex.setRole(null); sync(); toast.success('Career goal updated') },
-  onError: (e: Error) => toast.error(e.message),
-})
+const setGoal = useSaveGoal()
+const makeGoal = () => setGoal.mutate({ role_slug: role.value!, hours_per_week: goalsQ.data.value?.at(-1)?.hours_per_week ?? 5 },
+  { onSuccess: () => { ex.setRole(null); sync(); toast.success('Career goal updated') } })
 const roleTitle = computed(() => (careerChosen.value ? (graph.value?.role?.title ?? rolesQ.data.value?.find((r) => r.slug === role.value)?.title) : 'All skills'))
 </script>
 
@@ -107,7 +106,7 @@ const roleTitle = computed(() => (careerChosen.value ? (graph.value?.role?.title
       <div><h1 class="text-2xl font-semibold">Skill Explorer</h1>
         <p class="text-sm text-muted-foreground">Explore your career skills, understand prerequisites, and discover what to learn next.</p></div>
       <div class="flex items-center gap-2">
-        <Button v-if="careerChosen && role !== goalRole" variant="outline" size="sm" :loading="setGoal.isPending.value" @click="setGoal.mutate()"><Target />Make this my goal</Button>
+        <Button v-if="careerChosen && role !== goalRole" variant="outline" size="sm" :loading="setGoal.isPending.value" @click="makeGoal"><Target />Make this my goal</Button>
         <label class="flex items-center gap-2 surface px-3 py-1.5 text-sm"><Briefcase class="size-4 text-primary" aria-hidden="true" /><span class="sr-only">Target career</span>
           <select :value="role ?? ''" aria-label="Target career" class="bg-transparent pr-1 font-medium outline-none" @change="changeRole(($event.target as HTMLSelectElement).value)">
             <option v-if="!role" value="" disabled>Loading…</option>

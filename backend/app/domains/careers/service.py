@@ -94,24 +94,22 @@ class CareerService:
         """Any stored role, archived included."""
         return self._all().get(slug)
 
+    def _named_targets(self, role: CareerRole) -> list[tuple[Target, str]]:
+        """The role's targets with their skill names, from a single catalogue read."""
+        found = self.registry.resolve_many([rq.skill_slug for rq in role.requirements])
+        return [(Target(skill_id=s.skill_id, target_level=rq.target_level, importance=rq.importance, critical=rq.critical), s.name)
+                for rq, s in zip(role.requirements, found) if s is not None]   # registry drift: skip rather than fabricate a skill
+
     def targets_for(self, role: CareerRole) -> list[Target]:
-        out = []
-        for rq in role.requirements:
-            s = self.registry.resolve(rq.skill_slug, 1.0)
-            if s is None:  # registry drift: skip rather than fabricate a skill
-                continue
-            out.append(Target(skill_id=s.skill_id, target_level=rq.target_level, importance=rq.importance,
-                              critical=rq.critical))
-        return out
+        return [t for t, _ in self._named_targets(role)]
 
     def readiness(self, role: CareerRole, estimates: dict[str, ProficiencyEstimate]) -> ReadinessReport:
-        targets = self.targets_for(role)
-        readiness, confidence = readiness_value(targets, estimates)  # one formula for the whole app (see skill_intelligence/mastery.py)
+        named = self._named_targets(role)
+        readiness, confidence = readiness_value([t for t, _ in named], estimates)  # one formula for the whole app (see skill_intelligence/mastery.py)
         crit, unassessed = [], []
-        for t in targets:
+        for t, name in named:
             e = estimates.get(t.skill_id)
             cur = e.proficiency_score if e else 0.0
-            name = self.registry.repo.get(t.skill_id).name
             if e is None or e.evidence_count == 0:
                 unassessed.append(name)
             if t.critical and cur < t.target_level:

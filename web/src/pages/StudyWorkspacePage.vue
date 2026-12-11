@@ -26,6 +26,7 @@ import RichSection from '@/features/workspace/RichSection.vue'
 import KnowledgeCheck from '@/features/workspace/KnowledgeCheck.vue'
 import NotesBox from '@/features/workspace/NotesBox.vue'
 import { useWorkspace } from '@/features/workspace/useWorkspace'
+import RoadmapReturn from '@/features/roadmap/RoadmapReturn.vue'
 import { conceptsOf, readMinutes } from '@/features/workspace/derive'
 
 /** The study workspace: every saved study guide and learning plan opens here. A refresh restores it; nothing is generated unless the learner asks
@@ -103,6 +104,8 @@ const tokens = computed(() => (ws.report.data.value ? { input: ws.report.data.va
       <Card v-if="ws.plan.value" class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm" data-test="plan-source"><span>Built from your <strong>{{ ws.plan.value.skill }}</strong> quiz ({{ ws.plan.value.overall_score }}%). Targets: {{ ws.plan.value.recommended_concepts.join(', ') }}.</span>
         <RouterLink class="font-medium text-primary hover:underline" :to="{ name: 'assessment-run', params: { id: ws.plan.value.source_assessment_id } }">View quiz results</RouterLink></Card>
       <p v-if="ws.detail.data.value?.active_jobs.length && !ws.stream.running.value" role="status" class="rounded-md border bg-muted/40 p-3 text-sm">Generation is in progress for this session. This page updates automatically.</p>
+
+      <RoadmapReturn v-if="topic" :skill-name="topic" :refresh-key="ws.reading.value" />
 
       <PipelineMonitor :rows="ws.rows.value" :running="ws.stream.running.value" :topic="topic" :tokens="tokens" :error="ws.stream.error.value"
         @cancel="ws.cancel()" @retry="ws.retry($event)" @continue="ws.generateMissing()" />

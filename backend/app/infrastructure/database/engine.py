@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Iterator
 
 from sqlalchemy import Connection, Engine, create_engine, event
@@ -76,10 +77,28 @@ class Db:
         self.dialect = self.engine.dialect.name           # "sqlite" | "postgresql"
         self._lock = threading.RLock() if _is_memory_sqlite(make_url(url)) else None
         self._async: AsyncEngine | None = None
+        self._shared: ContextVar[Connection | None] = ContextVar("shared_connection", default=None)
+
+    @contextmanager
+    def reading(self) -> Iterator[None]:
+        """For a request that only reads: every ``begin()`` inside uses one connection and transaction. Opening one for each costs several
+        round trips (ping, begin, commit), which on a hosted database is most of a page's loading time."""
+        if self._shared.get() is not None:
+            yield
+            return
+        with self.begin() as conn:
+            token = self._shared.set(conn)
+            try:
+                yield
+            finally:
+                self._shared.reset(token)
 
     @contextmanager
     def begin(self) -> Iterator[Connection]:
-        if self._lock:
+        shared = self._shared.get()
+        if shared is not None:
+            yield shared
+        elif self._lock:
             with self._lock, self.engine.begin() as conn:
                 yield conn
         else:

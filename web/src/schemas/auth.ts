@@ -10,5 +10,8 @@ export const registerSchema = z.object({
   email: z.string().min(1, 'Email is required').email('Enter a valid email address'),
   password: z.string().min(8, 'Use at least 8 characters').max(128, 'Password is too long'),
 })
+export const forgotSchema = loginSchema.pick({ email: true })
+export const resetSchema = z.object({ password: registerSchema.shape.password, confirm: z.string().min(1, 'Confirm your password') })
+  .refine((v) => v.password === v.confirm, { path: ['confirm'], message: 'Passwords do not match' })
 export type LoginForm = z.infer<typeof loginSchema>
 export type RegisterForm = z.infer<typeof registerSchema>

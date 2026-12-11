@@ -116,6 +116,29 @@ export interface Roadmap {
   total_hours: number; estimated_weeks: number; created_at: string; change_summary: string[]
 }
 export interface RoadmapSummary { roadmap_id: string; goal: string; version: number; hours_per_week: number; estimated_weeks: number; created_at: string; milestones_total: number; milestones_done: number }
+// ---- GET /roadmaps/{id}/progress: everything derived by the backend from stored records ----
+export type MilestoneState = 'completed' | 'in_progress' | 'up_next' | 'locked'
+export interface QuizResult { assessment_id: string; score: number; at: string }
+export interface MilestoneProgress {
+  item_id: string; skill_id: string; skill_name: string; order: number; kind: string; status: MilestoneState; progress: number
+  current_level: number; target_level: number; confidence: number; required_confidence: number; level_reached: boolean
+  estimated_hours: number; objectives: string[]; why: string | null; completed_at: string | null; tutor_chats: number
+  /** What still has to happen before the milestone completes; null when it is done or locked. */
+  remaining?: string | null
+  description?: string
+  locked_by: { skill_id: string; name: string; required_level: number; current_level: number }[]
+  content: { session_id: string; done_sections: number; total_sections: number; completed: boolean; completed_at: string | null } | null
+  quiz: { attempts: number; passed: boolean; pass_score: number; best_score: number | null; latest_score: number | null; history: QuizResult[] }
+}
+export interface RoadmapProgress {
+  roadmap_id: string; version: number; goal: string; goal_title: string; hours_per_week: number; updated_at: string; change_summary: string[]
+  summary: { total: number; completed: number; in_progress: number; up_next: number; locked: number; percent: number; total_hours: number; completed_hours: number; remaining_hours: number; estimated_completion: string | null }
+  next_item_id: string | null; milestones: MilestoneProgress[]; achievements: { skill_id: string; name: string; level: number }[]
+}
+/** A career's roadmap computed on request. `roadmap_id` is null when no plan has been stored for it. */
+export interface LiveRoadmap extends Omit<RoadmapProgress, 'roadmap_id' | 'version'> {
+  roadmap_id: string | null; version: number | null; is_goal: boolean; stale: boolean; skills: GraphNode[]
+}
 export interface ReplanResult { roadmap: Roadmap; changed: boolean; diff: { added: string[]; removed: string[]; skipped: string[]; reintroduced: string[]; unblocked: string[]; blocked: string[]; preserved_completed: number } }
 
 export interface Readiness { role_slug: string; readiness: number; evidence_confidence: number; critical_gaps: string[]; unassessed: string[]; basis: string }

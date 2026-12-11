@@ -13,6 +13,8 @@ export const authApi = {
   login: (b: { email: string; password: string }) => http<T.TokenResponse>('/auth/login', { method: 'POST', body: b, auth: false }),
   register: (b: { name: string; email: string; password: string }) => http<T.TokenResponse>('/auth/register', { method: 'POST', body: b, auth: false }),
   me: (s: Sig = {}) => http<T.Me>('/auth/me', s),
+  forgotPassword: (b: { email: string }) => http<{ message: string }>('/auth/forgot-password', { method: 'POST', body: b, auth: false }),
+  resetPassword: (b: { token: string; password: string }) => http<{ message: string }>('/auth/reset-password', { method: 'POST', body: b, auth: false }),
 }
 export const skillsApi = {
   list: (p: { q?: string; category?: string; offset?: number; limit?: number } = {}, s: Sig = {}) =>
@@ -72,6 +74,8 @@ export const roadmapApi = {
   versions: (id: string, s: Sig = {}) => http<{ items: T.Roadmap[] }>(`/api/v1/roadmaps/${id}/versions`, s),
   generate: (b: { role_slug: string; hours_per_week: number }, key?: string) =>
     http<T.Roadmap>('/api/v1/roadmaps/generate', { method: 'POST', body: b, headers: key ? { 'X-Idempotency-Key': key } : undefined }),
+  progress: (id: string, s: Sig = {}) => http<T.RoadmapProgress>(`/api/v1/roadmaps/${id}/progress`, s),
+  live: (role: string, s: Sig = {}) => http<T.LiveRoadmap>(`/api/v1/careers/${encodeURIComponent(role)}/roadmap`, s),
   replan: (id: string) => http<T.ReplanResult>(`/api/v1/roadmaps/${id}/replan`, { method: 'POST' }),
   complete: (id: string, item: string) => http<T.Milestone>(`/api/v1/roadmaps/${id}/milestones/${item}/complete`, { method: 'POST' }),
 }
@@ -95,6 +99,8 @@ const H = '/api/v1/content-sessions'
 export const historyApi = {
   list: (p: HistoryListParams = {}, s: Sig = {}) => http<T.Page<T.ContentSessionSummary>>(H + q({ ...p }), s),
   get: (id: string, s: Sig = {}) => http<T.ContentSessionDetail>(`${H}/${id}`, s),
+  /** Opens the saved study session for a topic and level, creating it if needed. Writes no content by itself. */
+  create: (b: { topic: string; level: 'Beginner' | 'Intermediate' | 'Expert'; score: number }) => http<{ id: string; created: boolean }>(H, { method: 'POST', body: b }),
   content: (id: string, s: Sig = {}) => http<T.SessionContent>(`${H}/${id}/content`, s),
   rename: (id: string, title: string) => http<T.ContentSessionSummary>(`${H}/${id}`, { method: 'PATCH', body: { title } }),
   setTags: (id: string, tags: string[]) => http<T.ContentSessionSummary>(`${H}/${id}`, { method: 'PATCH', body: { tags } }),

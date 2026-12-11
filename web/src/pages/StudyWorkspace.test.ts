@@ -32,6 +32,7 @@ function setup(o: { missing?: string[]; failed?: string; route?: string; state?:
       const cur: SectionState = store[key] ?? { understood: false, bookmarked: false, note: '', opened_at: null }
       store[key] = { understood: patch.understood ?? cur.understood, bookmarked: patch.bookmarked ?? cur.bookmarked, note: patch.note ?? cur.note, opened_at: patch.opened ? now : cur.opened_at }; return store[key] }),
     startCheck: vi.spyOn(api.workspaceApi, 'startCheck'), submitCheck: vi.spyOn(api.workspaceApi, 'submitCheck'),
+    roadmap: vi.spyOn(api.roadmapApi, 'progress').mockRejectedValue(new ApiError('no roadmap for the current goal', 404)),   // no plan: no "back to roadmap" card
   }
   const fetchSpy = vi.fn(); vi.stubGlobal('fetch', fetchSpy)
   const stubs = { MarkdownView: { props: ['source'], template: '<div data-test="md">{{ source }}</div>' }, FlashcardDeck: { template: '<div data-test="deck" />' }, KnowledgeCheck: false }

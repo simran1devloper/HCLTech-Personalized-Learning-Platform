@@ -29,9 +29,10 @@ def test_empty_learner_gets_nulls_not_invented_numbers(client, auth):
 
 def test_summary_reflects_real_activity_and_history(client, auth):
     h = auth()
-    client.post("/api/v1/goals", json={"role_slug": "ai-engineer"}, headers=h)
     finish_assessment(client, h, "python", 3)
-    rm = client.post("/api/v1/roadmaps/generate", json={"role_slug": "ai-engineer"}, headers=h).json()
+    client.post("/api/v1/goals", json={"role_slug": "ai-engineer"}, headers=h)          # saving a goal creates its roadmap
+    rid = client.get("/api/v1/roadmaps", headers=h).json()["items"][0]["roadmap_id"]
+    rm = client.get(f"/api/v1/roadmaps/{rid}", headers=h).json()
     s = client.get("/api/v1/analytics/summary", headers=h).json()
     assert s["skills_assessed"] == 1 and s["assessments_completed"] == 1
     assert s["weekly_activity"][-1]["assessments"] == 1 and s["weekly_activity"][-1]["questions"] == 3

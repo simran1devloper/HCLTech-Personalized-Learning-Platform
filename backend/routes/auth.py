@@ -2,20 +2,23 @@
 routes/auth.py — Authentication endpoints
 POST /auth/register
 POST /auth/login
+POST /auth/forgot-password
+POST /auth/reset-password
 """
 
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import update
 
+from app.core import access, password_reset
 from app.core.config import get_settings
 from app.core.security import current_user_id, limit
 from app.infrastructure.database import tables as T
 from app.infrastructure.database.roles import RoleRepository
 from app.infrastructure.database.session import get_database
 from config import settings
-from schemas.auth_schema import RegisterRequest, LoginRequest, TokenResponse, UserOut, MeOut
+from schemas.auth_schema import RegisterRequest, LoginRequest, TokenResponse, UserOut, MeOut, ForgotPasswordRequest, ResetPasswordRequest, MessageOut
 from utils.supabase_client import get_supabase
 from utils.security import hash_password, verify_password
 from utils.jwt_handler import create_access_token
@@ -146,6 +149,49 @@ def login(payload: LoginRequest, request: Request):
         access_token=token,
         user=UserOut(id=str(user["id"]), name=user["name"], email=user["email"])
     )
+
+
+SENT = "If an account exists for that email, we have sent a link to reset the password."
+BAD_LINK = "This reset link is invalid or has expired. Request a new one."
+
+
+def _send_reset(email: str) -> None:
+    found = get_supabase().table("users").select("*").eq("email", email).execute().data
+    if found and found[0].get("status", "active") == "active":      # a reset must not revive a disabled account
+        user = found[0]
+        password_reset.deliver(user["email"], password_reset.reset_link(password_reset.make_token(str(user["id"]), user["password_hash"])))
+
+
+@router.post("/forgot-password", response_model=MessageOut, status_code=status.HTTP_202_ACCEPTED, summary="Email a password reset link")
+def forgot_password(payload: ForgotPasswordRequest, request: Request, background: BackgroundTasks):
+    """Same answer whether or not the address has an account. The lookup and email happen after the response, so timing gives nothing away."""
+    limit("forgot-address", _client(request), 2 * get_settings().AUTH_RATE_LIMIT_PER_MINUTE)
+    limit("forgot-account", payload.email.lower(), 3)
+    background.add_task(_send_reset, payload.email.lower())
+    return MessageOut(message=SENT)
+
+
+@router.post("/reset-password", response_model=MessageOut, summary="Set a new password using an emailed link")
+def reset_password(payload: ResetPasswordRequest, request: Request):
+    """Changes the password and signs the account out everywhere."""
+    limit("reset-address", _client(request), get_settings().AUTH_RATE_LIMIT_PER_MINUTE)
+    bad = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=BAD_LINK)
+    user_id = password_reset.subject(payload.token)
+    db = get_supabase()
+    found = db.table("users").select("*").eq("id", user_id).execute().data if user_id else None
+    if not found or found[0].get("status", "active") != "active" or not password_reset.is_valid(payload.token, user_id, found[0]["password_hash"]):
+        raise bad
+    new_hash = hash_password(payload.password)
+    if settings.DB_BACKEND == "sqlite":
+        with get_database().begin() as c:     # matching the old hash makes two simultaneous uses of one link impossible
+            changed = c.execute(update(T.users).where(T.users.c.id == user_id, T.users.c.password_hash == found[0]["password_hash"])
+                                .values(password_hash=new_hash, token_version=T.users.c.token_version + 1)).rowcount
+        if not changed:
+            raise bad
+        access.invalidate(user_id)
+    else:
+        db.table("users").update({"password_hash": new_hash}).eq("id", user_id).execute()
+    return MessageOut(message="Password updated. Sign in with your new password.")
 
 
 @router.get("/me", response_model=MeOut, summary="The signed-in user and their access roles")

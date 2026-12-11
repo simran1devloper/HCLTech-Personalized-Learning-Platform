@@ -12,10 +12,9 @@ class SkillRegistry:
         self.repo = repo
 
     # ---- skills -------------------------------------------------------
-    def _lookup_index(self) -> dict[str, str]:
+    def _lookup_index(self, skills: list[Skill] | None = None) -> dict[str, str]:
         idx: dict[str, str] = {}
-        skills, _ = self.repo.list(limit=100000)
-        for s in skills:
+        for s in self.repo.list(limit=100000)[0] if skills is None else skills:
             idx[s.slug] = s.skill_id
             for a in s.aliases:
                 idx.setdefault(slugify(a), s.skill_id)
@@ -25,6 +24,13 @@ class SkillRegistry:
         """Map free text ('postgres', 'Fast API') onto a canonical skill, or None."""
         hit = fuzzy_best(text, self._lookup_index(), fuzzy_cutoff)
         return self.repo.get(hit[0]) if hit else None
+
+    def resolve_many(self, texts: list[str], fuzzy_cutoff: float = 1.0) -> list[Skill | None]:
+        """``resolve`` for several names with one catalogue read. Calling ``resolve`` in a loop re-reads it every time,
+        which takes seconds per name on a distant database."""
+        skills = self.repo.list(limit=100000)[0]
+        by_id, idx = {s.skill_id: s for s in skills}, self._lookup_index(skills)
+        return [by_id[hit[0]] if (hit := fuzzy_best(t, idx, fuzzy_cutoff)) else None for t in texts]
 
     def create_skill(self, name: str, **fields) -> Skill:
         slug = slugify(name)

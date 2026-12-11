@@ -18,4 +18,16 @@ describe('skill explorer store', () => {
     s.toggleStatus('ready'); expect(s.statuses).toEqual(['blocked']); s.search = 'x'; s.category = 'ai'; s.resetFilters()
     expect([s.search, s.category, s.statuses]).toEqual(['', '', []])
   })
+  it('drops the browsed career when a new goal is saved, but keeps it while the goal is unchanged', () => {
+    setActivePinia(createPinia())
+    const ex = useSkillExplorerStore()
+    ex.followGoal('g1'); ex.setRole('ai-engineer')
+    ex.followGoal('g1'); expect(ex.role).toBe('ai-engineer')
+    ex.followGoal('g2'); expect(ex.role).toBeNull()
+  })
+  it('keeps a linked career when the goal loads for the first time', () => {
+    setActivePinia(createPinia())
+    const ex = useSkillExplorerStore()
+    ex.setRole('ai-engineer'); ex.followGoal('g1'); expect(ex.role).toBe('ai-engineer')
+  })
 })

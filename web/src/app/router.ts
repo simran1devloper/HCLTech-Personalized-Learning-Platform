@@ -3,13 +3,15 @@ import { useAuthStore } from '@/stores/auth'
 
 declare module 'vue-router' {
   /** `roles`: the page is shown only to holders of one of these access roles (the server enforces the same rule). */
-  interface RouteMeta { public?: boolean; title?: string; layout?: 'auth' | 'app'; roles?: ('admin' | 'reviewer')[] }
+  interface RouteMeta { public?: boolean; signedInToo?: boolean; title?: string; layout?: 'auth' | 'app'; roles?: ('admin' | 'reviewer')[] }
 }
 
 // Route-level code splitting: each page is its own chunk.
 export const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: () => import('@/pages/LoginPage.vue'), meta: { public: true, layout: 'auth', title: 'Sign in' } },
   { path: '/register', name: 'register', component: () => import('@/pages/RegisterPage.vue'), meta: { public: true, layout: 'auth', title: 'Create account' } },
+  { path: '/forgot-password', name: 'forgot-password', component: () => import('@/pages/ForgotPasswordPage.vue'), meta: { public: true, layout: 'auth', title: 'Forgot password' } },
+  { path: '/reset-password', name: 'reset-password', component: () => import('@/pages/ResetPasswordPage.vue'), meta: { public: true, signedInToo: true, layout: 'auth', title: 'Set a new password' } },
   { path: '/', name: 'dashboard', component: () => import('@/pages/DashboardPage.vue'), meta: { title: 'Dashboard' } },
   { path: '/skills', name: 'skills', component: () => import('@/pages/SkillsPage.vue'), meta: { title: 'Skill Explorer' } },
   { path: '/roadmap', name: 'roadmap', component: () => import('@/pages/RoadmapPage.vue'), meta: { title: 'Roadmap' } },
@@ -40,7 +42,7 @@ export function createAppRouter(history = createWebHistory()) {
   router.beforeEach(async (to) => {
     const auth = useAuthStore()
     if (!to.meta.public && !auth.isAuthenticated) return { name: 'login', query: { redirect: to.fullPath } }
-    if (to.meta.public && auth.isAuthenticated) return { name: 'dashboard' }
+    if (to.meta.public && !to.meta.signedInToo && auth.isAuthenticated) return { name: 'dashboard' }
     if (to.meta.roles) {
       await auth.loadRoles(true)
       if (!to.meta.roles.some((r) => auth.roles?.includes(r))) return { name: 'dashboard' }

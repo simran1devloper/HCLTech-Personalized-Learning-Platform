@@ -20,6 +20,7 @@ from app.core.config import get_settings
 from app.core.security import current_user_id, idempotency, idempotency_key, limit, rate_limited_user
 from services import personalization as pz
 from services import session_generation as sg
+from app.domains.roadmap_engine.progress import sync_current
 from app.domains.assessments import analysis
 from app.domains.assessments.adaptive import attempt_to_evidence
 from app.domains.assessments.generation import TERMINAL
@@ -408,6 +409,8 @@ def submit_assessment(assessment_id: str, body: SubmitBody, user: str = U, c: Co
     won = grade_and_finalize(c, user, a, body.answers, add_evidence=counts(a))
     if won:
         metrics.inc("assessment_submitted_total")
+        if counts(a):
+            sync_current(c, user, reason=f"After your {_skill_name(c, a['skill_id'])} quiz")
     metrics.observe("assessment_submit_ms", (time.perf_counter() - t0) * 1000)
     return {**_results(c, user, c.assessments.attempt_row(user, assessment_id)), "already_submitted": not won}
 

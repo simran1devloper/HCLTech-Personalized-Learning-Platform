@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useGoals } from '@/composables/queries'
 import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
@@ -31,7 +32,7 @@ const showOptions = ref(false)               // small screens: the answer settin
 const scroller = ref<HTMLElement>(); const composer = ref<HTMLElement>()
 
 const roles = useQuery({ queryKey: ['careers'], queryFn: ({ signal }) => careerApi.roles({ signal }), staleTime: 300_000 })
-const goals = useQuery({ queryKey: ['goals'], queryFn: ({ signal }) => careerApi.goals({ signal }) })
+const goals = useGoals()
 const myGoal = computed(() => { const slug = goals.data.value?.at(-1)?.role_slug; return roles.data.value?.find((r) => r.slug === slug)?.title })
 
 const active = computed(() => stream.conversationId.value)

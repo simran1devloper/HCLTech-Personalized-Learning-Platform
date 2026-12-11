@@ -97,24 +97,28 @@ class ExplorerService:
         return hit
 
     # ------------------------------------------------------------------ learner-specific evaluation
-    def _learning_progress(self, user: str, st: _Static) -> dict[str, float]:
+    def _learning_progress(self, user: str, st: _Static, topics: list[dict] | None = None) -> dict[str, float]:
         out: dict[str, float] = {}
-        for row in self.history.topic_progress(user) if self.history else []:
+        if topics is None:
+            topics = self.history.topic_progress(user) if self.history else []
+        for row in topics:
             sid = st.topic_index.get(row["normalized_topic"]) or st.topic_index.get(slugify(row["normalized_topic"]))
             if sid and row["total_sections"]:
                 out[sid] = max(out.get(sid, 0.0), row["completed_sections"] / row["total_sections"])
         return out
 
-    def evaluate(self, user: str, role: CareerRole | None, now: datetime | None = None) -> Evaluation:
+    def evaluate(self, user: str, role: CareerRole | None, now: datetime | None = None, *, evidence: list[Evidence] | None = None,
+                 topics: list[dict] | None = None) -> Evaluation:
+        """``evidence`` and ``topics`` let a caller that already read them avoid reading them again."""
         now = now or datetime.now(timezone.utc)
         st = self.static()
         scope, targets = self.scope_for(st, role)
         tmap = {t.skill_id: t for t in targets}
         by_skill: dict[str, list[Evidence]] = {}
-        for e in self.store.evidence_for(user):
+        for e in self.store.evidence_for(user) if evidence is None else evidence:
             if e.skill_id in scope:
                 by_skill.setdefault(e.skill_id, []).append(e)
-        progress = self._learning_progress(user, st)
+        progress = self._learning_progress(user, st, topics)
         g = st.graph
 
         def target_level(sid: str) -> float:

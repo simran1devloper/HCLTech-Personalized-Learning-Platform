@@ -13,11 +13,14 @@ describe('roadmap compare', () => {
     expect(d.statusChanged).toEqual([{ skill: 'py', from: 'pending', to: 'completed' }]); expect(d.hoursDelta).toBe(-10)
   })
   it('ignores superseded milestones', () => { expect(compareVersions(rm([m('a')]), rm([m('a'), m('b', 'superseded')])).added).toEqual([]) })
-  it('groups milestones into estimated 4-week blocks from backend hours', () => {
-    const blocks = weekBlocks(rm([m('a', 'pending', 12, 1), m('b', 'pending', 12, 2), m('c', 'pending', 12, 3)], 1, 5)) // 20h per 4 weeks
-    expect(blocks.map((b) => [b.label, b.items.length])).toEqual([['Weeks 1–4', 2], ['Weeks 5–8', 1]])
+  const plan = (ms: Milestone[], per = 5) => weekBlocks(ms, per).map((b) => [b.label, b.items.map((i) => i.weeks)])
+  it('groups milestones by the 4-week block they start in, with the weeks each one spans', () => {
+    expect(plan([m('a', 'pending', 10, 1), m('b', 'pending', 10, 2), m('c', 'pending', 10, 3)])).toEqual([['Weeks 1–4', ['Weeks 1–2', 'Weeks 3–4']], ['Weeks 5–6', ['Weeks 5–6']]])
   })
-  it('completed work does not consume future schedule time', () => {
-    expect(weekBlocks(rm([m('a', 'completed', 100, 1), m('b', 'pending', 10, 2)], 1, 5)).length).toBe(1)
+  it('shows that a long skill runs past four weeks', () => {
+    expect(plan([m('a', 'pending', 30, 1), m('b', 'pending', 5, 2)])).toEqual([['Weeks 1–6', ['Weeks 1–6']], ['Week 7', ['Week 7']]])
+  })
+  it('lists completed work separately without using schedule time', () => {
+    expect(plan([m('a', 'completed', 100, 1), m('b', 'pending', 10, 2)])).toEqual([['Completed', [null]], ['Weeks 1–2', ['Weeks 1–2']]])
   })
 })

@@ -14,6 +14,7 @@ import ErrorState from '@/components/ui/ErrorState.vue'
 import QuestionInput from '@/features/assessment/QuestionInput.vue'
 import AssessmentResultsView from '@/features/assessment/AssessmentResultsView.vue'
 import CodeView from '@/features/content/CodeView.vue'
+import RoadmapReturn from '@/features/roadmap/RoadmapReturn.vue'
 import { assessmentApi } from '@/services/api'
 import { ApiError } from '@/services/http'
 import { useAssessmentDraft } from '@/stores/assessmentDraft'
@@ -106,6 +107,7 @@ const codeLang = computed(() => (['Python', 'Data Structures and Algorithms'].in
 
       <!-- Completed: backend score, proficiency and per-question feedback -->
       <template v-if="completed">
+        <RoadmapReturn :skill-id="detail.data.value.skill_id" :skill-name="detail.data.value.skill" />
         <Skeleton v-if="results.isPending.value" class="h-40" />
         <ErrorState v-else-if="results.isError.value" :message="(results.error.value as Error).message" @retry="results.refetch()" />
         <AssessmentResultsView v-else-if="result" :result="result" :guide-loading="guide.isPending.value" :guide-error="guideError" :retaking="retake.isPending.value" @guide="guide.mutate()" @retake="retake.mutate()" />
