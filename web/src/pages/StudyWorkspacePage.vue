@@ -65,6 +65,7 @@ const busy = computed(() => ws.stream.running.value || !online.value)
 const version = computed(() => ws.detail.data.value?.sections.find((s) => s.section_key === current.value)?.content_version ?? 1)
 
 const hasContent = (k: string) => k in ws.sections.value
+const NO_CHECK = ['real_world_applications', 'interview_qa', 'viva_voice', 'learning_roadmap', 'flashcards', 'recommendations']   // nothing to quiz, or already question-and-answer
 // A section that is still being written shows its provisional text as it arrives; the validated section replaces it. Only finished sections count as content.
 const previewing = computed(() => !hasContent(current.value) && current.value in ws.previews.value)
 const shownValue = computed(() => (hasContent(current.value) ? ws.sections.value[current.value] : ws.previews.value[current.value]))
@@ -140,7 +141,7 @@ const tokens = computed(() => (ws.report.data.value ? { input: ws.report.data.va
                 <Button :disabled="busy" @click="ws.retry(current)"><RefreshCw /> {{ row.status === 'failed' ? 'Retry this section' : 'Generate this section' }}</Button></EmptyState>
 
               <template v-if="hasContent(current)">
-                <KnowledgeCheck :key="`kc-${current}-${version}`" :session-id="routeId" :section-key="current" />
+                <KnowledgeCheck v-if="!NO_CHECK.includes(current)" :key="`kc-${current}-${version}`" :session-id="routeId" :section-key="current" />
                 <NotesBox :key="`n-${current}`" :section-key="current" :saved="st.note" @save="ws.setState(current, { note: $event })" />
               </template>
               <div class="flex items-center justify-between border-t pt-3">

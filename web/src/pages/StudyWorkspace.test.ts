@@ -183,6 +183,13 @@ describe('navigation, knowledge check and tutor', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true })); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Key Concepts')
     const arrow = tab(wrapper, 'Key Concepts'); await arrow.trigger('keydown', { key: 'ArrowRight' }); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Deep Dive')
   })
+  it('offers a knowledge check only under teaching sections', async () => {
+    const { mount } = setup(); const { wrapper } = await mount()
+    for (const [title, shown] of [['Overview', true], ['Deep Dive', true], ['Flashcards', false], ['Interview Q&A', false], ['Recommendations', false]] as const) {
+      await tab(wrapper, title).trigger('click'); await flushPromises()
+      expect(wrapper.text().includes('Test your understanding'), title).toBe(shown)
+    }
+  })
   it('knowledge check: loads the questions for this section on request, grades on the server, shows explanations, offers another set', async () => {
     const { spies, mount } = setup()
     spies.startCheck.mockResolvedValue({ available: true, check_id: 'c1', questions: [0, 1].map((i) => ({ question_id: `q${i}`, type: 'multiple_choice' as const, prompt: `Q${i}?`, options: ['A', 'B'], difficulty: 2, objective: 'x' })) })
