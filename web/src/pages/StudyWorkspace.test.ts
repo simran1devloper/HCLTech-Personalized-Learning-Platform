@@ -183,7 +183,7 @@ describe('navigation, knowledge check and tutor', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true })); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Key Concepts')
     const arrow = tab(wrapper, 'Key Concepts'); await arrow.trigger('keydown', { key: 'ArrowRight' }); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Deep Dive')
   })
-  it('knowledge check: loads saved questions on request, grades on the server, shows explanations, offers another set', async () => {
+  it('knowledge check: loads the questions for this section on request, grades on the server, shows explanations, offers another set', async () => {
     const { spies, mount } = setup()
     spies.startCheck.mockResolvedValue({ available: true, check_id: 'c1', questions: [0, 1].map((i) => ({ question_id: `q${i}`, type: 'multiple_choice' as const, prompt: `Q${i}?`, options: ['A', 'B'], difficulty: 2, objective: 'x' })) })
     spies.submitCheck.mockResolvedValue({ check_id: 'c1', score: 1, total: 2, passed: false, results: [{ question_id: 'q0', correct: true, selected: 0, correct_options: [0], explanation: 'Because A.' }, { question_id: 'q1', correct: false, selected: 0, correct_options: [1], explanation: 'Because B.' }] })
@@ -195,10 +195,10 @@ describe('navigation, knowledge check and tutor', () => {
     expect(wrapper.text()).toContain('Because A.'); expect(wrapper.text()).toContain('Because B.'); expect(wrapper.text()).toContain('1 / 2'); expect(wrapper.text()).toContain('Worth another look')
     await btn(wrapper, 'Try another set').trigger('click'); await flushPromises(); expect(spies.startCheck).toHaveBeenLastCalledWith('s1', 'summary', { round: 1, n: 3 })
   })
-  it('a topic with no saved questions says so instead of generating anything', async () => {
-    const { spies, fetchSpy, mount } = setup(); spies.startCheck.mockResolvedValue({ available: false, check_id: null, questions: [], message: 'There are no saved questions for this topic yet, so there is no knowledge check to take.' })
+  it('a knowledge check that cannot be written says why and offers a retry', async () => {
+    const { spies, fetchSpy, mount } = setup(); spies.startCheck.mockResolvedValue({ available: false, check_id: null, questions: [], message: 'Questions for this section could not be written just now. Please try again.' })
     const { wrapper } = await mount(); await btn(wrapper, 'Test your understanding').trigger('click'); await flushPromises()
-    expect(wrapper.text()).toContain('no saved questions for this topic'); expect(fetchSpy).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('could not be written just now'); expect(wrapper.text()).toContain('Try again'); expect(fetchSpy).not.toHaveBeenCalled()
   })
   it('Ask AI Tutor opens the tutor with this section\'s question prefilled for the learner to send', async () => {
     const { mount } = setup(); const { wrapper, router } = await mount(); await btn(wrapper, 'Chat with AI Tutor').trigger('click'); await flushPromises()

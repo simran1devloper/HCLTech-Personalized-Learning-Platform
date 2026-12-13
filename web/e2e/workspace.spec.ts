@@ -54,7 +54,7 @@ test.describe('AI learning workspace', () => {
     expect(retries).toHaveLength(1); expect(retries[0]).toContain('/sections/flashcards/generate')                                                  // not the other nine
   })
 
-  test('knowledge check uses saved questions, grades on the server and never reveals answers beforehand', async ({ page }) => {
+  test('knowledge check is written from the section, graded on the server and never reveals answers beforehand', async ({ page }) => {
     await register(page); await openWorkspace(page, 'Python')
     const html = await page.content(); expect(html).not.toMatch(/correct_options|"correct"/)
     await page.getByRole('button', { name: 'Test your understanding' }).click()
@@ -62,7 +62,7 @@ test.describe('AI learning workspace', () => {
     await expect(check.getByRole('button', { name: 'Check answers' })).toBeDisabled()
     for (let i = 0; i < 3; i++) await check.locator('fieldset').nth(i).locator('input').first().check()
     await check.getByRole('button', { name: 'Check answers' }).click()
-    await expect(check.getByText(/\d \/ 3/)).toBeVisible(); await expect(check.getByText(/Correct|Not quite/).first()).toBeVisible(); await expect(check.getByRole('button', { name: 'Try another set' })).toBeVisible()
+    await expect(check.getByText(/\d \/ 3/)).toBeVisible(); await expect(check.getByText(/Correct|Not quite/).first()).toBeVisible(); await expect(check.getByText(/From this section/).first()).toBeVisible(); await expect(check.getByRole('button', { name: 'Try another set' })).toBeVisible()
   })
 
   test('Ask AI Tutor opens the tutor with this section\'s question prefilled and sends nothing by itself', async ({ page }) => {

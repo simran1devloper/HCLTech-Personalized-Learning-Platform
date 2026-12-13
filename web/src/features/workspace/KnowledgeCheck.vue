@@ -9,7 +9,7 @@ import QuestionInput from '@/features/assessment/QuestionInput.vue'
 import { workspaceApi } from '@/services/api'
 import type { KnowledgeCheck, KnowledgeCheckResult } from '@/types/api'
 
-/** Section knowledge check from the saved question bank (weak areas first). Answers are graded on the server; nothing is generated, so it costs no model call. */
+/** Questions written from this section's own text (once, then reused). Answers are graded on the server. */
 const props = defineProps<{ sessionId: string; sectionKey: string }>()
 const round = ref(0); const check = ref<KnowledgeCheck | null>(null); const answers = ref<Record<string, unknown>>({}); const result = ref<KnowledgeCheckResult | null>(null)
 const start = useMutation({ mutationFn: () => workspaceApi.startCheck(props.sessionId, props.sectionKey, { round: round.value, n: 3 }), onSuccess: (c) => { check.value = c; answers.value = {}; result.value = null } })
@@ -22,8 +22,10 @@ const set = (id: string, v: unknown) => { const n = { ...answers.value }; if (v 
   <Card class="space-y-3 p-4" aria-label="Knowledge check">
     <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="flex items-center gap-2 text-sm font-semibold"><ClipboardCheck class="size-4 text-primary" aria-hidden="true" />Knowledge check</h3>
       <Button v-if="!check" size="sm" variant="outline" :loading="start.isPending.value" @click="start.mutate()">Test your understanding</Button></div>
+    <p v-if="start.isPending.value && !check" class="text-sm text-muted-foreground" role="status">Writing questions from this section…</p>
     <p v-if="start.isError.value" role="alert" class="text-sm text-destructive">{{ (start.error.value as Error).message }}</p>
-    <p v-if="check && !check.available" class="text-sm text-muted-foreground" role="status">{{ check.message }}</p>
+    <div v-if="check && !check.available" class="flex flex-wrap items-center justify-between gap-2" role="status"><p class="text-sm text-muted-foreground">{{ check.message }}</p>
+      <Button size="sm" variant="outline" :loading="start.isPending.value" @click="start.mutate()">Try again</Button></div>
     <template v-if="check?.available">
       <ol class="space-y-4"><li v-for="(q, i) in check.questions" :key="q.question_id">
         <p class="mb-1 text-xs text-muted-foreground">Question {{ i + 1 }} of {{ check.questions.length }}</p>

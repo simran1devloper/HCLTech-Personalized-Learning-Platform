@@ -110,9 +110,10 @@ def keys_disagree(options, correct, answer) -> bool:
 
 
 async def generate(skill: str, n: int, *, call: Call, concepts_wanted: list[str] | None = None, difficulties: list[int] | None = None, avoid: list[str] | None = None,
-                   code_language: str | None = None, on_item: Callable[[int], None] | None = None) -> dict:
+                   code_language: str | None = None, on_item: Callable[[int], None] | None = None,
+                   prompt: str | None = None, keep: tuple[str, ...] = ()) -> dict:
     """Returns {'valid': [question dicts with hash/quality], 'rejected': [(question, errors)], 'tokens_in', 'tokens_out'}."""
-    prompt = build_prompt(skill, n, concepts_wanted or [], difficulties or [2] * n, avoid or [])
+    prompt = prompt or build_prompt(skill, n, concepts_wanted or [], difficulties or [2] * n, avoid or [])
     # on_item(k): k question objects have been fully streamed so far (live progress); only calls that support streaming get it
     text, tin, tout = await (call(prompt, on_item=on_item) if on_item else call(prompt))
     try:
@@ -138,6 +139,7 @@ async def generate(skill: str, n: int, *, call: Call, concepts_wanted: list[str]
             rejected.append((q, errs))
         else:
             q["_hash"], q["_quality"] = content_hash(q["question_text"], q["code_snippet"]), quality_score(q)
+            q.update({k: raw.get(k) for k in keep})
             valid.append(q)
     return {"valid": valid, "rejected": rejected, "tokens_in": tin, "tokens_out": tout}
 

@@ -21,6 +21,8 @@ http.createServer(async (req, res) => {
     // Study-guide sections are requested with stream:true by the backend (silence-based timeouts); the tutor chat also streams.
     // Section/question prompts are answered with generated content in BOTH modes; any other streamed prompt is a tutor chat.
     const wantsContent = !j.stream || /SECTION: \w+|Write exactly \d+ questions/.test(last)
+    const sectionText = (last.match(/<<<SECTION TEXT\n([\s\S]*?)\nSECTION TEXT>>>/) || [])[1]   // knowledge-check questions are written from this
+    const quote = sectionText?.split('\n').find((l) => !l.startsWith('#') && l.split(' ').length >= 3)
     if (wantsContent) {
       res.setHeader('content-type', j.stream ? 'application/x-ndjson' : 'application/json')
       const reply = async (content) => {
@@ -31,11 +33,11 @@ http.createServer(async (req, res) => {
       const gq = last.match(/Write exactly (\d+) questions/)
       if (gq) {                                                              // Diagnostic Study / Assessments question-bank top-up
         generationCalls++; await sleep(700)
-        const topic = (last.match(/questions about (.+?) for software engineers/) || [])[1] || 'topic'
+        const topic = (last.match(/questions about (.+?) for software engineers/) || [])[1] || (quote ? 'the section' : 'topic')
         if (topic.includes('BADQUIZ') && !badSeen.has(topic)) { badSeen.add(topic); return reply(JSON.stringify([{ concept: 'x', question_text: 'A broken question with no usable options at all?', options: ['only one'], correct: [3] }])) }
         const offset = produced.get(topic) || 0; produced.set(topic, offset + Number(gq[1]))
         return reply(JSON.stringify({ questions: Array.from({ length: Number(gq[1]) }, (_, k) => k + offset).map((i) => ({ concept: `Area ${(i % 3) + 1}`, difficulty: [1, 2, 3, 4, 5][i % 5], question_type: 'single_choice', cognitive_level: 'apply',
-          question_text: `Fake question ${i + 1} about ${topic}: which statement is accurate?`, code_snippet: null, options: ['Alpha', 'Beta', 'Gamma', 'Delta'], correct: [1], explanation: `Beta is the accurate statement for question ${i + 1}.` })) }))
+          question_text: `Fake question ${i + 1} about ${topic}: which statement is accurate?`, code_snippet: null, options: ['Alpha', 'Beta', 'Gamma', 'Delta'], correct: [1], explanation: `Beta is the accurate statement for question ${i + 1}.`, ...(quote ? { quote } : {}) })) }))
       }
       if (last.includes('Generate exactly 10 questions')) {
         await sleep(600)                                                    // long enough for the UI to show live pipeline state

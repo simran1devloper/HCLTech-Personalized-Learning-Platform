@@ -140,7 +140,7 @@ const tokens = computed(() => (ws.report.data.value ? { input: ws.report.data.va
                 <Button :disabled="busy" @click="ws.retry(current)"><RefreshCw /> {{ row.status === 'failed' ? 'Retry this section' : 'Generate this section' }}</Button></EmptyState>
 
               <template v-if="hasContent(current)">
-                <KnowledgeCheck :key="`kc-${current}`" :session-id="routeId" :section-key="current" />
+                <KnowledgeCheck :key="`kc-${current}-${version}`" :session-id="routeId" :section-key="current" />
                 <NotesBox :key="`n-${current}`" :section-key="current" :saved="st.note" @save="ws.setState(current, { note: $event })" />
               </template>
               <div class="flex items-center justify-between border-t pt-3">

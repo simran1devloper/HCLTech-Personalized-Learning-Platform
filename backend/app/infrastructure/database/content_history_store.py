@@ -81,7 +81,7 @@ class ContentHistoryStore:
     def _session(r) -> dict:
         m = dict(r._mapping)
         m["metadata"] = m.get("metadata") or {}
-        m["context"] = m.get("context") or {}
+        m["context"] = {k: v for k, v in (m.get("context") or {}).items() if k != "checks"}    # holds answer keys: never leaves the server
         m.pop("search_text", None)
         return m
 
@@ -396,6 +396,19 @@ class ContentHistoryStore:
             r = c.execute(select(S.c.context).where(self._owned(session_id, user_id))).first()
             if r:
                 c.execute(update(S).where(S.c.id == session_id).values(context={**(r[0] or {}), **patch}))
+
+    # ---- knowledge-check questions written from a section (answer keys included: read only by the knowledge-check endpoint) ----
+    def get_check(self, user_id: str, session_id: str, key: str) -> dict | None:
+        with self.db.begin() as c:
+            r = c.execute(select(S.c.context).where(self._owned(session_id, user_id))).first()
+        return (((r[0] or {}).get("checks") or {}).get(key)) if r else None
+
+    def save_check(self, user_id: str, session_id: str, key: str, value: dict) -> None:
+        with self.db.begin() as c:
+            r = c.execute(select(S.c.context).where(self._owned(session_id, user_id)).with_for_update()).first()
+            if r:
+                ctx = dict(r[0] or {})
+                c.execute(update(S).where(S.c.id == session_id).values(context={**ctx, "checks": {**(ctx.get("checks") or {}), key: value}}))
 
     # ------------------------------------------------------------------------------------------- jobs
     @staticmethod

@@ -1,22 +1,30 @@
 """Study workspace API: per-learner reading state (understood / bookmark / note), the generation pipeline report, and per-section knowledge checks.
 
-Nothing here calls a model. Knowledge checks reuse the question bank and the attempt tables (kind='knowledge_check', so they never appear in Assessments or
-Diagnostic history and never feed proficiency); answers stay on the server until submission. Ownership is enforced by the stores (a foreign id is a plain 404)."""
+Only the first knowledge check of a section calls a model: its questions are written from the section's text, saved with the session and reused. They use the
+attempt tables (kind='knowledge_check', so they never appear in Assessments or Diagnostic history and never feed proficiency); answers stay on the server until submission. Ownership is enforced by the stores (a foreign id is a plain 404)."""
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import logging
+import random
+import uuid
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.api.v1.assessment_routes import _own, _snapshots, _view, grade_and_finalize
 from app.api.v1.history_routes import _order, _session_or_404
+from app.core.config import get_settings
 from app.core.container import Container, get_container
 from app.core.exceptions import NotFoundError
-from app.core.security import rate_limited_user
+from app.core.security import limit, rate_limited_user
+from app.domains.assessments import section_check
+from app.domains.assessments.bank import generator
 from app.observability.metrics import metrics
 from services import session_generation as sg
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["study-workspace"])
 C = Depends(get_container)
 U = Depends(rate_limited_user)
@@ -79,26 +87,72 @@ def pipeline(session_id: str, user: str = U, c: Container = C):
             "profile": (s.get("context") or {}).get("profile")}
 
 
+PER_CALL = 6        # questions written by one model call: two sets of three
+MAX_POOL = 18       # "Try another set" stops writing new questions here and starts again from the first
+_writing: dict[str, asyncio.Lock] = {}      # a double click must not pay for the same questions twice
+
+
+async def _questions(c: Container, user: str, session_id: str, section_key: str, topic: str, title: str, content, need: int) -> list[dict]:
+    """The section's saved questions, writing more only when fewer than ``need`` exist. A regenerated section starts a new set."""
+    version = section_check.content_hash(content)
+    async with _writing.setdefault(f"{session_id}:{section_key}", asyncio.Lock()):
+        saved = await asyncio.to_thread(c.history.get_check, user, session_id, section_key)
+        pool = saved["questions"] if saved and saved.get("hash") == version else []
+        if len(pool) >= min(need, MAX_POOL):
+            return pool
+        limit("generation", f"{user}:knowledge-check", get_settings().GENERATION_RATE_LIMIT_PER_MINUTE)
+        try:
+            new = await section_check.write_questions(topic, title, section_check.section_text(content), PER_CALL, call=c.bank.call or generator.router_call,
+                                                      avoid=[q["question_text"] for q in pool])
+        except Exception:  # noqa: BLE001 - the model being unavailable must not break the study page
+            log.exception("knowledge check generation failed")
+            metrics.inc("knowledge_check_generation_failed_total")
+            return pool
+        if new:
+            pool = [*pool, *new][:MAX_POOL]
+            await asyncio.to_thread(c.history.save_check, user, session_id, section_key, {"hash": version, "questions": pool})
+        return pool
+
+
+def _snapshot(q: dict, skill_id: str, rng: random.Random) -> dict:
+    """The learner's copy of a question, options shuffled and the answer indices moved with them."""
+    order = list(range(len(q["options"])))
+    rng.shuffle(order)
+    return {"question_id": q["id"], "skill_id": skill_id, "concept": q["concept"], "subtopic": q["concept"], "difficulty": q["difficulty"],
+            "question_type": q["question_type"], "cognitive_level": q["cognitive_level"], "prompt": q["question_text"], "code_snippet": q["code_snippet"],
+            "options": [q["options"][i] for i in order], "correct": sorted(order.index(i) for i in q["correct"]), "explanation": q["explanation"],
+            "solution_approach": "", "practical_example": "", "estimated_time_seconds": 60, "bank_version": 1, "practical": False}
+
+
 @router.post("/content-sessions/{session_id}/sections/{section_key}/knowledge-check")
 async def start_check(session_id: str, section_key: str, body: CheckIn | None = None, user: str = U, c: Container = C):
-    """Up to ``n`` questions from the saved question bank for this session's topic (weak concept areas first). Never generates: with no saved questions the
-    answer is ``available: false`` and the UI says so."""
+    """Up to ``n`` questions written from this section's own text. They are written once per section version, saved, and reused."""
     body = body or CheckIn()
     s = await asyncio.to_thread(_session_or_404, c, user, session_id)
     if not _valid_key(s, section_key):
         raise NotFoundError("section not found")
+    unavailable = {"available": False, "check_id": None, "questions": []}
+    section = await asyncio.to_thread(c.history.get_section, user, session_id, section_key)
+    if not section or not section_check.section_text(section["content"]):
+        return {**unavailable, "message": "Generate this section first; its questions are written from its text."}
     topic = ((s.get("metadata") or {}).get("plan") or {}).get("skill") or s["topic"]     # a plan's topic is the skill it was built from
+    pool = await _questions(c, user, session_id, section_key, topic, section["section_title"], section["content"], (body.round + 1) * body.n)
+    if not pool:
+        return {**unavailable, "message": "Questions for this section could not be written just now. Please try again."}
+
     skill = await asyncio.to_thread(c.bank.resolve_skill, topic)
-    weak = tuple(((s.get("context") or {}).get("profile") or {}).get("weak") or [])
-    if skill:
-        aid, _created, sel, _ = await asyncio.to_thread(c.bank.start, user, skill.skill_id, body.n, None, f"kc:{session_id}:{section_key}:{body.round}", kind="knowledge_check",
-                                                        topic=topic, source="question_bank", prefer_concepts=weak)
-        if sel.rows:
-            a = await asyncio.to_thread(c.assessments.attempt_row, user, aid)
-            rows = await asyncio.to_thread(_snapshots, c, a)
-            metrics.inc("knowledge_check_started_total")
-            return {"available": True, "check_id": aid, "status": a["status"], "questions": [_view(r) for r in rows], "answers": {}}
-    return {"available": False, "check_id": None, "questions": [], "message": "A knowledge check is not available for this topic yet."}
+    skill_id = skill.skill_id if skill else "topic"        # a knowledge check never counts toward a skill, so free topics need no catalogue entry
+    ref = f"{session_id}:{section_key}:{section_check.content_hash(section['content'])}:{body.round}"
+    rng = random.Random(ref)
+    chosen = [pool[(body.round * body.n + i) % len(pool)] for i in range(min(body.n, len(pool)))]
+    aid, _created = await asyncio.to_thread(c.assessments.create_attempt, attempt_id=str(uuid.uuid4()), user_id=user, skill_id=skill_id,
+                                            questions=[_snapshot(q, skill_id, rng) for q in chosen], difficulty_level="intermediate",
+                                            idempotency_key="kc:" + hashlib.sha256(ref.encode()).hexdigest(), kind="knowledge_check", topic=topic[:200],
+                                            generation_source="ai_generated")
+    a = await asyncio.to_thread(c.assessments.attempt_row, user, aid)
+    rows = await asyncio.to_thread(_snapshots, c, a)
+    metrics.inc("knowledge_check_started_total")
+    return {"available": True, "check_id": aid, "status": a["status"], "questions": [_view(r) for r in rows], "answers": {}}
 
 
 @router.post("/knowledge-checks/{check_id}/submit")

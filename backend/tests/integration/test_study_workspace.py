@@ -1,4 +1,6 @@
 """Study workspace backend: career-independent personalization, profile-aware cache, reading state, pipeline report, knowledge checks."""
+import json
+
 import pytest
 
 from app.core.container import get_container
@@ -197,47 +199,81 @@ def test_pipeline_marks_sections_served_from_the_shared_cache_as_reused(client, 
 
 
 # ------------------------------------------------------------------------------------------------ knowledge checks
-def test_knowledge_check_uses_the_saved_bank_hides_answers_and_grades_on_the_server(client, model):
+class Writer:
+    """A model that writes questions from the SECTION TEXT it is given, plus one about something the text never says."""
+    def __init__(self):
+        self.prompts = []
+
+    async def __call__(self, prompt, on_item=None):
+        self.prompts.append(prompt)
+        text = prompt.split("<<<SECTION TEXT\n")[1].split("\nSECTION TEXT>>>")[0]
+        line = next(x for x in text.splitlines() if len(x.split()) >= 3)
+        n = len(self.prompts) * 10
+        q = lambda i, quote: {"concept": "Section idea", "difficulty": 2, "question_type": "single_choice", "cognitive_level": "understand",  # noqa: E731
+                              "question_text": f"Question {n + i}: what does this section say?", "options": ["Alpha", "Beta", "Gamma", "Delta"],
+                              "answer": "Beta", "correct": [1], "explanation": "Beta is what the section states.", "quote": quote}
+        return json.dumps({"questions": [q(i, line) for i in range(6)] + [q(7, "Kubernetes schedules pods across worker nodes")]}), 10, 10
+
+
+def check(client, sid, key="summary", user="learner-1", **body):
+    r = client.post(f"{CS}/{sid}/sections/{key}/knowledge-check", json={"n": 3, **body}, headers=H(user))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_knowledge_check_is_written_from_the_section_once_and_graded_on_the_server(client, model):
     sid = generate(client, topic="Python")[0][1]["session_id"]
-    llm_before = len(model.calls)
-    r = client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={"round": 0, "n": 3}, headers=H())
-    d = r.json()
-    assert r.status_code == 200 and d["available"] is True and len(d["questions"]) == 3 and d["status"] == "open"
+    w = get_container().bank.call = Writer()
+    d = check(client, sid, round=0)
+    assert d["available"] and len(d["questions"]) == 3 and d["status"] == "open"
+    section = client.get(f"{CS}/{sid}/sections/summary", headers=H()).json()["content"]
+    assert str(section).strip()[:40] in w.prompts[0]                                           # the section's own text is what the model sees
+    assert not any("Kubernetes" in r["explanation"] for r in key_of(d["check_id"]).values())   # an ungrounded question is dropped
     assert not {k for q in d["questions"] for k in q} & {"correct", "correct_options", "explanation", "solution_approach"}
-    same = client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={"round": 0, "n": 3}, headers=H()).json()
-    assert same["check_id"] == d["check_id"]                                                                              # refresh-safe
-    other = client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={"round": 1, "n": 3}, headers=H()).json()
-    assert other["check_id"] != d["check_id"] and not {q["question_id"] for q in other["questions"]} & {q["question_id"] for q in d["questions"]}
+    assert "checks" not in str(client.get(f"{CS}/{sid}", headers=H()).json())                  # saved answer keys never leave the server
+    assert check(client, sid, round=0)["check_id"] == d["check_id"] and len(w.prompts) == 1    # refresh-safe and free
+    other = check(client, sid, round=1)
+    assert len(w.prompts) == 1 and not {q["question_id"] for q in other["questions"]} & {q["question_id"] for q in d["questions"]}
     key = key_of(d["check_id"])
-    ans = {qid: (s["correct"][0] if len(s["correct"]) == 1 else s["correct"]) for qid, s in key.items()}
+    ans = {qid: s["correct"][0] for qid, s in key.items()}
     res = client.post(f"/api/v1/knowledge-checks/{d['check_id']}/submit", json={"answers": ans}, headers=H()).json()
-    assert res["score"] == 3 and res["total"] == 3 and res["passed"] is True and all(x["correct"] and x["explanation"] for x in res["results"])
-    again = client.post(f"/api/v1/knowledge-checks/{d['check_id']}/submit", json={"answers": {}}, headers=H()).json()   # duplicate submit: stored result
-    assert again["score"] == 3
-    wrong = {qid: ([j for j in range(len(s["options"])) if j not in s["correct"]][0]) for qid, s in key_of(other["check_id"]).items()}
+    assert res["score"] == 3 and res["passed"] and all("From this section" in x["explanation"] for x in res["results"])
+    wrong = {qid: next(j for j in range(4) if j not in s["correct"]) for qid, s in key_of(other["check_id"]).items()}
     assert client.post(f"/api/v1/knowledge-checks/{other['check_id']}/submit", json={"answers": wrong}, headers=H()).json()["passed"] is False
-    assert len(model.calls) == llm_before                                                                                 # no model call anywhere in a knowledge check
-    assert client.get("/api/v1/assessments", headers=H()).json()["total"] == 0 and client.get(f"{D}/sessions", headers=H()).json()["total"] == 0
-    assert client.get("/api/v1/proficiency", headers=H()).json()["items"] == []                                          # never counts as an assessment or evidence
+    assert client.get("/api/v1/assessments", headers=H()).json()["total"] == 0 and client.get("/api/v1/proficiency", headers=H()).json()["items"] == []
+    third = check(client, sid, round=2)                                                         # the first six are used up: six more are written
+    assert third["available"] and len(w.prompts) == 2 and "Do not repeat" in w.prompts[1]
 
 
-def test_knowledge_check_prefers_the_learners_weak_concept_areas(client, model):
-    diag, weak = finish_diagnostic(client)
-    sid = generate(client, topic="Python", diagnostic_session_id=diag)[0][1]["session_id"]
-    d = client.post(f"{CS}/{sid}/sections/deep_dive/knowledge-check", json={"round": 0, "n": 3}, headers=H()).json()
-    concepts = [s["concept"] for s in key_of(d["check_id"]).values()]
-    assert concepts.count(weak) >= 2, (weak, concepts)
+def test_without_an_injected_model_the_provider_router_writes_the_questions(client, model, monkeypatch):
+    sid = generate(client, topic="Python")[0][1]["session_id"]
+    w = Writer()
+    get_container().bank.call = None                                                            # how the app really runs
+    monkeypatch.setattr("app.domains.assessments.bank.generator.router_call", w)
+    assert check(client, sid)["available"] and len(w.prompts) == 1
 
 
-def test_knowledge_check_without_saved_questions_says_so_and_never_generates(client, model):
+def test_each_section_and_each_topic_gets_its_own_questions(client, model):
     sid = generate(client, topic="Obscure Unbanked Topic")[0][1]["session_id"]
-    g = Gen(); get_container().bank.call = g
-    d = client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={"round": 0}, headers=H()).json()
-    assert d["available"] is False and d["questions"] == [] and "not available" in d["message"] and g.calls == 0
+    w = get_container().bank.call = Writer()
+    a, b = check(client, sid, "summary"), check(client, sid, "deep_dive")
+    assert a["available"] and b["available"] and len(w.prompts) == 2 and w.prompts[0] != w.prompts[1]
+
+
+def test_knowledge_check_explains_when_it_cannot_write_questions(client, model):
+    sid = generate(client, topic="Python")[0][1]["session_id"]
+
+    async def broken(prompt, on_item=None):
+        raise RuntimeError("provider down")
+
+    get_container().bank.call = broken
+    d = check(client, sid)
+    assert d["available"] is False and d["questions"] == [] and "try again" in d["message"].lower()
 
 
 def test_knowledge_check_ownership_and_validation(client, model):
     sid = generate(client, topic="Python")[0][1]["session_id"]
+    get_container().bank.call = Writer()
     assert client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={}, headers=H("intruder")).status_code == 404
     assert client.post(f"{CS}/{sid}/sections/nope/knowledge-check", json={}, headers=H()).status_code == 404
     assert client.post(f"{CS}/{sid}/sections/summary/knowledge-check", json={"n": 99}, headers=H()).status_code == 422

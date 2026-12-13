@@ -29,7 +29,7 @@ Presented by: `<Name>` | `<Date>`
 
 # Slide 4: How It Works
 
-**Set goal → Take quiz → Find skill gaps → Study → Track progress**
+**Set goal → See roadmap → Study → Take quiz → Track progress**
 
 Each quiz updates the roadmap automatically.
 
@@ -37,24 +37,26 @@ Each quiz updates the roadmap automatically.
 
 # Slide 5: Key Features
 
-| Feature          | What it does                                                |
-| ---------------- | ----------------------------------------------------------- |
-| Learning Roadmap | Ordered milestones with checklist, progress and finish date |
-| Assess & Learn   | Adaptive quizzes, then a study guide matched to the result  |
-| AI Tutor         | Chat help with code, diagrams and examples                  |
-| Skill Explorer   | Visual map of skills and prerequisites                      |
-| Analytics        | Skill progress, gaps and career readiness                   |
-| Admin Panel      | Manage users, skills and career roles                       |
+| Feature          | What it does                                                        |
+| ---------------- | ------------------------------------------------------------------- |
+| Learning Roadmap | Ordered milestones with checklist, progress and finish date         |
+| Assess & Learn   | Adaptive quizzes and study guides with notes, bookmarks, flashcards |
+| AI Tutor         | Chat help with code, diagrams and math                              |
+| Skill Explorer   | Visual map of skills and prerequisites                              |
+| Analytics        | Skill progress, gaps and career readiness                           |
+| Content History  | Saved study guides, ready to reopen                                 |
+| Admin Panel      | Manage users, skills and roles; compare learners; audit log         |
 
 ---
 
 # Slide 6: Personalized Roadmap
 
 - 10 built-in tech career paths; admins can add more
-- Locked milestones show which skill is needed first
-- Checklist: study material, quiz, confirmed skill level
-- Changing the career goal changes the plan
-- Earlier progress is kept
+- Preview any career before making it your goal
+- Built from your current skills; updates when the goal or skills change
+- Shows the next step, weekly schedule and finish date
+- Locked skills show what is needed first
+- One click to a study guide or quiz, and back to the roadmap
 
 ---
 
@@ -70,7 +72,21 @@ Each quiz updates the roadmap automatically.
 
 ---
 
-# Slide 8: Architecture
+# Slide 8: Saving AI Tokens and Cost
+
+| Technique           | How it saves                                                          |
+| ------------------- | --------------------------------------------------------------------- |
+| Rate limiting       | 10 quiz or study-guide AI requests per minute per learner             |
+| Question bank       | Saved quiz questions are reused; AI writes only the missing ones      |
+| Saved study guides  | Finished sections are never generated again                           |
+| Shared cache        | Matching guide requests reuse content for 24 hours                    |
+| Duplicate control   | Learners needing the same new questions share one AI call             |
+| Token budget        | Tutor sends only relevant context, with a capped reply length         |
+| Rules instead of AI | Scoring, skill gaps and roadmaps use no tokens                        |
+
+---
+
+# Slide 9: Architecture
 
 ```
 Vue 3 Web App
@@ -83,22 +99,23 @@ FastAPI Backend
 
 ---
 
-# Slide 9: Tech Stack
+# Slide 10: Tech Stack
 
-| Layer      | Technology                      |
-| ---------- | ------------------------------- |
-| Frontend   | Vue 3, TypeScript, Tailwind CSS |
-| Backend    | Python, FastAPI, LangGraph      |
-| Database   | PostgreSQL (Supabase), SQLite   |
-| AI models  | OpenRouter, Gemini, Ollama      |
-| Testing    | pytest, Vitest, Playwright      |
-| Deployment | Vercel                          |
+| Layer      | Technology                              |
+| ---------- | --------------------------------------- |
+| Frontend   | Vue 3, TypeScript, Tailwind CSS         |
+| Backend    | Python, FastAPI, SQLAlchemy, LangGraph  |
+| Database   | PostgreSQL (Supabase), SQLite           |
+| AI models  | OpenRouter, Gemini, Ollama              |
+| Testing    | pytest, Vitest, Playwright, axe-core    |
+| Deployment | Vercel                                  |
 
 ---
 
-# Slide 10: Security and Quality
+# Slide 11: Security and Quality
 
 - Secure login with role-based access
+- Password reset by one-time email link
 - Each learner sees only their own data
 - Quiz answers are checked on the server
 - Rate limiting against misuse
@@ -106,7 +123,7 @@ FastAPI Backend
 
 ---
 
-# Slide 11: Benefits
+# Slide 12: Benefits
 
 | For learners                        | For organizations             |
 | ----------------------------------- | ----------------------------- |
@@ -116,21 +133,19 @@ FastAPI Backend
 
 ---
 
-# Slide 12: Future Scope
+# Slide 13: Future Scope
 
-| Enhancement | Value |
-|---|---|
-| Hands-on coding labs with auto-grading | Proves practical skill, not just theory |
-| AI mock interviews | Prepares learners for job roles |
-| Resume and job-description matching | Builds a roadmap for a specific job |
-| Verified skill certificates | Shareable proof of competency |
-| Manager and team dashboards | Shows team skill gaps for workforce planning |
-| LMS and HR system integration | Fits into existing company training |
-| Smart reminders and weekly study plans | Keeps learners on track |
-| Mobile app and more languages | Learning anywhere, for more people |
+| Enhancement                            | Value                                                  |
+| -------------------------------------- | ------------------------------------------------------ |
+| Smart reminders and weekly study plans | "This week" tasks that fit the learner's weekly hours  |
+| Hands-on coding labs with auto-grading | Proves practical skill, not just theory                |
+| AI mock interviews                     | Prepares learners for job roles                        |
+| Study time tracking                    | More realistic finish dates                            |
+| Manager and team dashboards            | Shows team skill gaps for workforce planning           |
+| Mobile app and more languages          | Learning anywhere, for more people                     |
 
 ---
 
-# Slide 13: Thank You
+# Slide 14: Thank You
 
 **Demo and Questions**
