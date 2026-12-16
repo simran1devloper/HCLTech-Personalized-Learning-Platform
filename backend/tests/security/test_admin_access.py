@@ -9,7 +9,7 @@ from jose import jwt
 from app.core.config import get_settings
 from app.infrastructure.database.roles import RoleRepository
 
-STAFF_AREAS = ("/api/v1/admin/skills", "/api/v1/admin/career-roles", "/api/v1/admin/questions")
+STAFF_AREAS = ("/api/v1/admin/skills", "/api/v1/admin/career-roles", "/api/v1/admin/questions", "/api/v1/admin/courses")
 SAMPLE = "your-super-secret-jwt-key-change-this-in-production"
 
 

@@ -30,6 +30,7 @@ MORE: dict[str, list[tuple]] = {
     ("Routing and data", "Guards", 3, "What is a route guard used for?", "Deciding whether navigation to a route is allowed", ["Styling the active link", "Compressing bundles", "Retrying HTTP calls"], "Server-side checks are still needed for real security."),
     ("Change detection and lifecycle", "Destroy", 1, "Which hook runs just before a component is removed?", "ngOnDestroy", ["ngOnInit", "ngOnChanges", "ngAfterContentInit"], "Use it to release resources."),
     ("Change detection and lifecycle", "Input changes", 3, "Which hook is called when bound input values change?", "ngOnChanges", ["ngOnDestroy", "ngOnCreate", "ngOnRoute"], "It receives the previous and current values."),
+    ("Change detection and lifecycle", "Async pipe", 2, "What does the async pipe do in a template?", "Subscribes to a stream, shows its latest value and unsubscribes automatically", ["Makes the component run on a server", "Delays rendering by one second", "Converts text to upper case"], "It avoids manual subscription handling."),
 ],
 "C#": [
     ("Type system", "Copy semantics", 3, "What happens when you assign one class variable to another?", "Both refer to the same object", ["The object is deep copied", "The first becomes null", "A compile error occurs"], "Classes are reference types."),
@@ -110,6 +111,7 @@ MORE: dict[str, list[tuple]] = {
     ("Data and navigation", "Transaction data", 1, "Which of these is transaction data?", "A sales order", ["A material master", "A customer master", "A general ledger account definition"], "It records a business event."),
     ("Configuration and change", "Transports", 3, "What carries customising changes from development to later systems?", "A transport request", ["An email attachment", "A print job", "A user role"], "Changes are recorded and imported in order."),
     ("Configuration and change", "Plant", 2, "In SAP logistics, what is a plant?", "An organisational unit where materials are produced or stocked", ["A type of user", "A database table only", "A transport route"], "Plants belong to a company code."),
+    ("Configuration and change", "Custom objects", 3, "By convention, how do the names of customer-developed ABAP objects usually begin?", "With Z or Y", ["With SAP", "With a digit only", "With an underscore"], "This keeps them separate from SAP standard objects."),
 ],
 "SAP Basis Administration": [
     ("System administration", "Instances", 2, "What is an SAP application server instance?", "A group of work processes and memory started and stopped together", ["A single end user", "A printed report", "A database column"], "A system can have several instances."),

@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import AdminUserPage from './AdminUserPage.vue'
 import AdminPerformancePage from './AdminPerformancePage.vue'
+import AdminCoursesPage from './AdminCoursesPage.vue'
 import AppShell from '@/layouts/AppShell.vue'
 import { mountApp, settle } from '@/test-utils'
 import * as api from '@/services/api'
-import { adminApi, type AdminUserDetail } from '@/services/admin'
+import { adminApi, courseAdminApi, type AdminUserDetail } from '@/services/admin'
 import { adminNav } from '@/composables/useNav'
 import { createAppRouter } from '@/app/router'
 import { createMemoryHistory } from 'vue-router'
@@ -43,8 +44,8 @@ describe('admin access in the browser', () => {
   })
   it('lists menu entries by role and forgets roles on sign-out', async () => {
     expect(adminNav(null)).toEqual([]); expect(adminNav(['learner'])).toEqual([])
-    expect(adminNav(['reviewer']).map((n) => n.label)).toEqual(['Manage skills', 'Career roles'])
-    expect(adminNav(['admin']).length).toBe(5)
+    expect(adminNav(['reviewer']).map((n) => n.label)).toEqual(['Manage skills', 'Career roles', 'Courses'])
+    expect(adminNav(['admin']).length).toBe(6)
     signIn(); setActivePinia(createPinia()); vi.spyOn(api.authApi, 'me').mockResolvedValue(me(['admin']))
     const s = useAuthStore(); await s.loadRoles(); expect(s.isAdmin).toBe(true); s.logout(); expect(s.roles).toBeNull()
   })
@@ -101,5 +102,22 @@ describe('comparison', () => {
     await button().trigger('click'); await settle()
     expect(compare).toHaveBeenCalledWith(['u1', 'u2'], 30, 'ai-engineer', expect.anything())
     expect(wrapper.find('[data-testid=findings]').text()).toContain('Asha leads in 2 skills.')
+  })
+})
+
+describe('course editing', () => {
+  it('reorders and saves modules, keeping each module\'s key', async () => {
+    const module = (key: string, title: string) => ({ key, title, topics: ['one', 'two'], concepts: [title], questions: 5 })
+    vi.spyOn(courseAdminApi, 'list').mockResolvedValue({ items: [{ skill_slug: 'sap-hana', skill_name: 'SAP HANA', customised: false, has_default: true, modules: [module('a', 'Alpha'), module('b', 'Beta')] }] })
+    vi.spyOn(courseAdminApi, 'concepts').mockResolvedValue({ items: [{ name: 'Alpha', questions: 5 }, { name: 'Beta', questions: 5 }] })
+    vi.spyOn(adminApi, 'skills').mockResolvedValue({ items: [], total: 0, offset: 0, limit: 500 })
+    const save = vi.spyOn(courseAdminApi, 'save').mockResolvedValue({} as never)
+    const { wrapper } = await mountApp(AdminCoursesPage, { attachTo: document.body }); await settle()
+    await wrapper.get('[aria-label="Edit SAP HANA"]').trigger('click'); await settle()
+    const el = <T extends HTMLElement>(s: string) => document.querySelector(s) as T
+    el('[aria-label="Move module 2 up"]').click(); await settle()
+    el<HTMLFormElement>('[data-testid="course-form"]').dispatchEvent(new Event('submit')); await settle()
+    expect(save).toHaveBeenCalledWith('sap-hana', [{ key: 'b', title: 'Beta', topics: ['one', 'two'], concepts: ['Beta'] }, { key: 'a', title: 'Alpha', topics: ['one', 'two'], concepts: ['Alpha'] }])
+    wrapper.unmount()
   })
 })

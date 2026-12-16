@@ -23,6 +23,6 @@ const { opening, open } = useOpenModule()
     <Button v-if="module.next" size="sm" :loading="opening === module.next.key" @click="open(module.skill, module.next.key)">Next module: {{ module.next.title }} <ArrowRight /></Button>
     <span v-else class="text-muted-foreground">This is the last module.</span>
   </Card>
-  <ModuleQuiz :session-id="sessionId" @rewrite="emit('rewrite')" />
+  <ModuleQuiz v-if="module.has_quiz !== false" :session-id="sessionId" @rewrite="emit('rewrite')" />
   </div>
 </template>

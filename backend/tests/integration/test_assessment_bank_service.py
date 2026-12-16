@@ -32,7 +32,7 @@ def py(reg):
 def test_seeding_inserts_everything_once_and_is_idempotent(env):
     reg, store, _ = env
     first = seed_question_bank(store, reg)
-    assert first["inserted"] == EXPECTED == 554 and first["invalid"] == [] and first["missing_skills"] == []
+    assert first["inserted"] == EXPECTED == 556 and first["invalid"] == [] and first["missing_skills"] == []
     again = seed_question_bank(store, reg)
     assert again["inserted"] == 0 and store.count_by_source("seed") == EXPECTED
     forced = seed_question_bank(store, reg, skills=["Python", "SQL"])               # explicit incremental run re-checks rows: still no duplicates

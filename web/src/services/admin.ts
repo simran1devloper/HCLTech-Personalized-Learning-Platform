@@ -84,3 +84,12 @@ export const adminApi = {
   bulkStatus: (ids: string[], status: 'validated' | 'deprecated') => http<{ updated: number; failed: { id: string; reason: string }[] }>(`${A}/questions/bulk-status`, { method: 'POST', body: { ids, status } }),
   audit: (p: { action?: string; offset?: number; limit?: number }, s: Sig = {}) => http<Page<AuditEntry>>(`${A}/audit${q(p)}`, s),
 }
+
+export interface AdminModule { key: string | null; title: string; topics: string[]; concepts: string[]; questions?: number }
+export interface AdminCourse { skill_slug: string; skill_name: string; customised: boolean; has_default: boolean; modules: AdminModule[] }
+export const courseAdminApi = {
+  list: (s: { signal?: AbortSignal } = {}) => http<{ items: AdminCourse[] }>('/api/v1/admin/courses', s),
+  concepts: (slug: string, s: { signal?: AbortSignal } = {}) => http<{ items: { name: string; questions: number }[] }>(`/api/v1/admin/courses/${encodeURIComponent(slug)}/concepts`, s),
+  save: (slug: string, modules: AdminModule[]) => http<AdminCourse>(`/api/v1/admin/courses/${encodeURIComponent(slug)}`, { method: 'PUT', body: { modules } }),
+  reset: (slug: string) => http<{ result: 'reset' | 'deleted' }>(`/api/v1/admin/courses/${encodeURIComponent(slug)}`, { method: 'DELETE' }),
+}

@@ -228,6 +228,6 @@ export interface KnowledgeCheckResult { check_id: string; score: number; total: 
 
 export interface CourseModule { position: number; key: string; title: string; topics: string[]; gap_status: 'focus' | 'review' | 'standard' | 'unassessed'; quiz_accuracy: number | null; session_id: string | null; progress: number; quiz_passed?: boolean; completed: boolean }
 export interface Course { skill: string; modules: CourseModule[]; recommended_module?: string | null; current_level?: number; target_level?: number; assessed?: boolean; career_role?: string | null }
-export interface SessionModule { skill: string; skill_name: string; key: string; title: string; position: number; total: number; next: { key: string; title: string } | null }
+export interface SessionModule { skill: string; skill_name: string; key: string; title: string; position: number; total: number; has_quiz?: boolean; next: { key: string; title: string } | null }
 export interface ModuleQuiz { quiz_id: string; pass_pct: number; passed_before: boolean; questions: AssessmentQuestion[] }
 export type ModuleQuizResult = Omit<KnowledgeCheckResult, 'check_id'> & { quiz_id: string }
