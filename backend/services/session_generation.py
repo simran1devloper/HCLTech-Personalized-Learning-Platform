@@ -22,6 +22,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional
 
 from app.core.config import get_settings
 from app.core.exceptions import NotFoundError
+from app.domains.curriculum import service as curriculum
 from app.infrastructure.database.content_history_store import EXTRA_PREFIX, ContentHistoryStore
 from app.observability.metrics import metrics
 from services import content_generation as cg
@@ -115,6 +116,7 @@ async def stream_session(store: ContentHistoryStore, user_id: str, session: dict
     ``only``: restrict to these sections.  ``force``: regenerate them even if complete (a new version; the old one is kept)."""
     topic, level, score = request_of(session)
     sid = session["id"]
+    profile = await _t(_module_profile, user_id, topic, profile)   # a course module is written for the learner's skill gap
     fp = pz.fingerprint(profile)
     t0 = time.perf_counter()
     names = [n for n in cg.SECTION_NAMES if not only or n in only]
@@ -245,6 +247,11 @@ async def stream_session(store: ContentHistoryStore, user_id: str, session: dict
                 store.append_event(jid, "interrupted", {"section": n})
             except Exception:  # noqa: BLE001
                 log.exception("could not release job %s", jid)
+
+
+def _module_profile(user_id: str, topic: str, profile: Optional[dict]) -> Optional[dict]:
+    from app.core.container import get_container
+    return curriculum.apply(get_container(), user_id, topic, profile)
 
 
 def _cache():

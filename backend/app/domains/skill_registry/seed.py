@@ -45,6 +45,23 @@ SKILLS = [
     ("Git", "devops", 1, 10, ["version control", "github"]),
     ("Linux", "devops", 2, 20, ["linux command line", "bash", "shell"]),
     ("Networking Fundamentals", "security", 2, 20, ["computer networks", "tcp/ip", "networking"]),
+    ("Spring Boot", "backend", 3, 25, ["spring", "spring framework"]),
+    ("HTML and CSS", "programming", 1, 20, ["html", "css", "html5", "css3"]),
+    ("Angular", "programming", 3, 25, ["angularjs"]),
+    ("C#", "programming", 2, 45, ["c sharp"]),
+    ("ASP.NET Core", "backend", 3, 30, ["asp.net", ".net", ".net core"]),
+    ("Entity Framework", "data", 2, 15, ["ef core", "entity framework core"]),
+    ("Software Testing Fundamentals", "testing", 1, 20, ["software testing", "manual testing"]),
+    ("Selenium", "testing", 2, 25, ["selenium webdriver"]),
+    ("API Testing", "testing", 2, 15, ["rest assured"]),
+    ("Test Automation Frameworks", "testing", 3, 25, ["testng", "junit", "cucumber"]),
+    ("SAP Fundamentals", "sap", 1, 15, ["sap", "sap erp", "s/4hana"]),
+    ("SAP HANA", "sap", 3, 25, ["hana"]),
+    ("SAP Basis Administration", "sap", 3, 40, ["sap basis", "basis administration"]),
+    ("SAP ABAP", "sap", 2, 40, ["abap"]),
+    ("SAP Fiori and UI5", "sap", 3, 25, ["sap fiori", "sapui5", "ui5"]),
+    ("Routing and Switching", "networking", 3, 35, ["routing", "switching", "vlan"]),
+    ("LAN Administration", "networking", 3, 30, ["lan", "network lan", "local area network", "network administration"]),
 ]
 
 # (skill, prerequisite, min_proficiency)
@@ -62,6 +79,12 @@ DEPENDENCIES = [
     ("Generative AI", "LLM Fundamentals", 2), ("Data Structures and Algorithms", "Python", 2), ("Distributed Systems", "Message Queues", 1),
     ("Docker", "Linux", 2), ("CI/CD", "Git", 2), ("Network Security", "Networking Fundamentals", 2), ("Networking Fundamentals", "Linux", 1),
     ("Cloud Computing", "Linux", 2), ("Application Security", "Git", 1),
+    ("Spring Boot", "Java", 3), ("Spring Boot", "Object-Oriented Programming", 2), ("Angular", "JavaScript", 3), ("Angular", "HTML and CSS", 2),
+    ("ASP.NET Core", "C#", 3), ("Entity Framework", "C#", 2), ("Entity Framework", "SQL", 2),
+    ("Selenium", "Software Testing Fundamentals", 2), ("API Testing", "Software Testing Fundamentals", 2), ("Test Automation Frameworks", "Selenium", 2),
+    ("SAP HANA", "SQL", 2), ("SAP Basis Administration", "SAP Fundamentals", 2), ("SAP Basis Administration", "Linux", 2),
+    ("SAP ABAP", "SAP Fundamentals", 2), ("SAP Fiori and UI5", "SAP ABAP", 2), ("SAP Fiori and UI5", "JavaScript", 2),
+    ("Routing and Switching", "Networking Fundamentals", 2), ("LAN Administration", "Routing and Switching", 2),
 ]
 
 

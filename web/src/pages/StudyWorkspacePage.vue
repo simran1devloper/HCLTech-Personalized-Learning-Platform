@@ -25,6 +25,8 @@ import SectionRail from '@/features/workspace/SectionRail.vue'
 import RichSection from '@/features/workspace/RichSection.vue'
 import KnowledgeCheck from '@/features/workspace/KnowledgeCheck.vue'
 import NotesBox from '@/features/workspace/NotesBox.vue'
+import SessionTask from '@/features/tasks/SessionTask.vue'
+import ModuleNav from '@/features/course/ModuleNav.vue'
 import { useWorkspace } from '@/features/workspace/useWorkspace'
 import RoadmapReturn from '@/features/roadmap/RoadmapReturn.vue'
 import { conceptsOf, readMinutes } from '@/features/workspace/derive'
@@ -113,6 +115,8 @@ const tokens = computed(() => (ws.report.data.value ? { input: ws.report.data.va
 
       <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div class="min-w-0 space-y-3">
+          <ModuleNav :session-id="routeId" @rewrite="current = 'deep_dive'; ws.regenerate('deep_dive')" />
+          <SessionTask :session-id="routeId" :understood="ws.stateQ.data.value?.progress.understood ?? 0" :total="ws.stateQ.data.value?.progress.total ?? 0" />
           <SectionNav :rows="ws.rows.value" :current="current" :states="states" @select="current = $event" />
           <Button v-if="ws.extras.value.length" size="sm" :variant="current === FOLLOWUPS ? 'secondary' : 'outline'" :aria-pressed="current === FOLLOWUPS" @click="current = FOLLOWUPS">Follow-ups ({{ ws.extras.value.length }})</Button>
           <Card :id="`panel-${current}`" role="tabpanel" :aria-labelledby="`tab-${current}`" tabindex="0" class="space-y-4 p-5">

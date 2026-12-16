@@ -52,7 +52,8 @@ class Evaluation:
 
 class ExplorerService:
     def __init__(self, registry: SkillRegistry, careers: CareerService, store, history, mastery_cfg: MasteryConfig = MasteryConfig(),
-                 recommend_cfg: RecommendConfig = RecommendConfig(), ttl_s: float = STATIC_TTL_S):
+                 recommend_cfg: RecommendConfig = RecommendConfig(), ttl_s: float = STATIC_TTL_S, courses=None):
+        self.courses = courses
         self.registry, self.careers, self.store, self.history = registry, careers, store, history
         self.mastery_cfg, self.recommend_cfg, self.ttl_s = mastery_cfg, recommend_cfg, ttl_s
         self._static: _Static | None = None
@@ -105,6 +106,18 @@ class ExplorerService:
             sid = st.topic_index.get(row["normalized_topic"]) or st.topic_index.get(slugify(row["normalized_topic"]))
             if sid and row["total_sections"]:
                 out[sid] = max(out.get(sid, 0.0), row["completed_sections"] / row["total_sections"])
+        # a skill taught in modules: its progress is the average over all of its modules
+        parts: dict[tuple[str, str], float] = {}
+        for row in topics if self.courses else []:
+            found = self.courses.for_topic(row["normalized_topic"])
+            if found and row["total_sections"]:
+                k = (found[0].skill_slug, found[1].key)
+                parts[k] = max(parts.get(k, 0.0), row["completed_sections"] / row["total_sections"])
+        for slug, cur in (self.courses.all() if self.courses else {}).items():
+            sid = st.topic_index.get(slug)
+            done = sum(v for (s, _), v in parts.items() if s == slug)
+            if sid and done:
+                out[sid] = max(out.get(sid, 0.0), done / len(cur.modules))
         return out
 
     def evaluate(self, user: str, role: CareerRole | None, now: datetime | None = None, *, evidence: list[Evidence] | None = None,

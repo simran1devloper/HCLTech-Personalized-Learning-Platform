@@ -9,7 +9,8 @@ import CardContent from '@/components/ui/CardContent.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import Unavailable from '@/components/ui/Unavailable.vue'
-import { explorerApi } from '@/services/api'
+import CourseModules from '@/features/course/CourseModules.vue'
+import { courseApi, explorerApi } from '@/services/api'
 import { dateShort } from '@/utils/format'
 import type { GraphNode, SkillDetail } from '@/types/api'
 import { STATUS, categoryColor, categoryLabel, hoursLabel, levelLabel } from './status'
@@ -21,6 +22,9 @@ const pct = computed(() => Math.round(props.node.mastery * 100))
 const R = 30, C = 2 * Math.PI * R
 const canRevise = computed(() => props.node.evidence_count > 0 || ['mastered', 'needs_revision', 'in_progress'].includes(props.node.status))
 const missing = computed(() => props.detail?.missing_prerequisites ?? [])
+
+const courseQ = useQuery({ queryKey: computed(() => ['course', props.node.slug]), queryFn: ({ signal }) => courseApi.modules(props.node.slug, { signal }), refetchOnMount: 'always', retry: false })
+const course = computed(() => (courseQ.data.value?.modules.length ? courseQ.data.value : null))
 
 const showResources = ref(false)
 watch(() => props.node.skill_id, () => { showResources.value = false })
@@ -70,8 +74,9 @@ const safeUrl = (u: unknown) => (typeof u === 'string' && /^https?:\/\//i.test(u
         <p class="mt-1 text-muted-foreground">Start with <button type="button" class="font-medium text-foreground underline" @click="emit('select', missing[0].skill_id)">{{ missing[0].name }}</button><template v-if="missing.length > 1"> (then {{ missing.slice(1, 3).map((m) => m.name).join(', ') }})</template>.</p>
       </div>
 
+      <CourseModules v-if="course" :course="course" />
       <div class="grid gap-2">
-        <Button class="w-full" @click="emit('start', node.skill_id)"><PlayCircle />{{ node.evidence_count || node.learning_progress ? 'Continue learning' : 'Start learning' }}</Button>
+        <Button v-if="!course" class="w-full" @click="emit('start', node.skill_id)"><PlayCircle />{{ node.evidence_count || node.learning_progress ? 'Continue learning' : 'Start learning' }}</Button>
         <div class="grid grid-cols-2 gap-2">
           <Button variant="outline" @click="emit('assess', node.skill_id)"><ClipboardCheck />Take assessment</Button>
           <Button variant="outline" :disabled="!canRevise" :title="canRevise ? undefined : 'Nothing to revise yet'" @click="emit('revise', node.skill_id)"><RotateCcw />Revise skill</Button>

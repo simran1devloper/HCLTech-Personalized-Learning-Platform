@@ -4,6 +4,7 @@
 questions); ``subtopic`` keeps the fine-grained item. ``GROUPS`` maps the fine-grained names used while authoring onto the coarse concepts."""
 from app.domains.assessments.bank.seed_core import AGENTIC, FASTAPI, ML, PYTHON, SQL
 from app.domains.assessments.bank.seed_more import ALL_MORE
+from app.domains.assessments.bank.seed_roles import ROLE_SEED
 
 GROUPS: dict[str, dict[str, str]] = {
     "Python": {"Data types": "Data types and collections", "Mutability and references": "Data types and collections", "Collections": "Data types and collections",
@@ -66,3 +67,4 @@ def _grouped(skill: str, items: list[dict]) -> list[dict]:
 
 _RAW = {"Python": PYTHON, "SQL": SQL, "Machine Learning": ML, "Agentic AI": AGENTIC, "FastAPI": FASTAPI, **ALL_MORE}
 SEED: dict[str, list[dict]] = {skill: _grouped(skill, items) for skill, items in _RAW.items()}
+SEED.update(ROLE_SEED)      # already grouped into concept areas, with their own sub-topics

@@ -22,7 +22,7 @@ function sseResponse(events: [string, object][]) { return new Response(new Reada
 function setup(o: { missing?: string[]; failed?: string; route?: string; state?: Record<string, Partial<SectionState>> } = {}) {
   const missing = o.missing ?? []
   const store: Record<string, SectionState> = Object.fromEntries(Object.entries(o.state ?? {}).map(([k, v]) => [k, { understood: false, bookmarked: false, note: '', opened_at: null, ...v }]))
-  const wsState = (): WorkspaceState => ({ sections: store, progress: { total: 9, understood: 0, opened: 0, bookmarked: 0, understood_pct: 0, reading_pct: 0 } })
+  const wsState = (): WorkspaceState => ({ sections: store, progress: { total: 9, understood: Object.values(store).filter((x) => x.understood).length, opened: 0, bookmarked: 0, understood_pct: 0, reading_pct: 0 } })
   const spies = {
     get: vi.spyOn(api.historyApi, 'get').mockResolvedValue(detail(missing)),
     content: vi.spyOn(api.historyApi, 'content').mockResolvedValue(contentOf(missing)),
@@ -31,6 +31,8 @@ function setup(o: { missing?: string[]; failed?: string; route?: string; state?:
     setState: vi.spyOn(api.workspaceApi, 'setState').mockImplementation(async (_id, key, patch) => {
       const cur: SectionState = store[key] ?? { understood: false, bookmarked: false, note: '', opened_at: null }
       store[key] = { understood: patch.understood ?? cur.understood, bookmarked: patch.bookmarked ?? cur.bookmarked, note: patch.note ?? cur.note, opened_at: patch.opened ? now : cur.opened_at }; return store[key] }),
+    task: vi.spyOn(api.taskApi, 'forSession').mockResolvedValue({ skill_id: null }),
+    module: vi.spyOn(api.courseApi, 'forSession').mockResolvedValue({ module: null }),
     startCheck: vi.spyOn(api.workspaceApi, 'startCheck'), submitCheck: vi.spyOn(api.workspaceApi, 'submitCheck'),
     roadmap: vi.spyOn(api.roadmapApi, 'progress').mockRejectedValue(new ApiError('no roadmap for the current goal', 404)),   // no plan: no "back to roadmap" card
   }
@@ -182,6 +184,20 @@ describe('navigation, knowledge check and tutor', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', altKey: true })); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Deep Dive')
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true })); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Key Concepts')
     const arrow = tab(wrapper, 'Key Concepts'); await arrow.trigger('keydown', { key: 'ArrowRight' }); await flushPromises(); expect(wrapper.get('[data-test=section-title]').text()).toBe('Deep Dive')
+  })
+  it('previews the practical task until the guide is finished, and shows it once every section is understood', async () => {
+    const summary = { skill_id: 'sk1', skill_name: 'Python', title: 'Expense tracker', hours: 3, status: 'not_started' as const }
+    vi.spyOn(api.taskApi, 'get').mockResolvedValue({ ...summary, brief: 'Build it.', requirements: ['Do one thing'], checked: [], link: '', note: '', completed_at: null })
+    const reading = setup(); reading.spies.task.mockResolvedValue(summary)
+    const a = await reading.mount()
+    expect(a.wrapper.get('[data-test=task-preview]').text()).toContain('Expense tracker'); expect(a.wrapper.find('[data-test=practical-task]').exists()).toBe(false)
+    vi.restoreAllMocks()
+    vi.spyOn(api.taskApi, 'get').mockResolvedValue({ ...summary, brief: 'Build it.', requirements: ['Do one thing'], checked: [], link: '', note: '', completed_at: null })
+    const all = Object.fromEntries(['summary', 'key_concepts', 'deep_dive', 'real_world_applications', 'interview_qa', 'practical_guide', 'learning_roadmap', 'flashcards', 'recommendations'].map((k) => [k, { understood: true }]))
+    const done = setup({ state: all }); done.spies.task.mockResolvedValue(summary)
+    const b = await done.mount(); await flushPromises()
+    expect(b.wrapper.text()).toContain('Now try it yourself'); expect(b.wrapper.text()).toContain('Do one thing')
+    expect(btn(b.wrapper, 'Mark task as done').attributes('disabled')).toBeDefined()
   })
   it('offers a knowledge check only under teaching sections', async () => {
     const { mount } = setup(); const { wrapper } = await mount()

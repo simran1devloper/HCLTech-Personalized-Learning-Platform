@@ -6,7 +6,7 @@ Scores, skill gaps and roadmaps are computed from quiz results by fixed rules. L
 
 ## Features
 
-- **Career goals:** ten tech roles, switchable at any time, each with its own roadmap, created when the goal is saved.
+- **Career goals:** sixteen tech roles, switchable at any time, each with its own roadmap, created when the goal is saved.
 - **Learning roadmap:** prerequisite-aware milestones with locked/unlocked status, a per-milestone checklist (study material, quiz, confirmed level), progress and finish estimate. Re-planned automatically after each quiz, with version history.
 - **Skill checklist:** every skill for the role, ticked automatically once quiz results confirm it.
 - **Assess & Learn:** adaptive quiz on any skill or topic, followed by a study guide matched to the result, with notes, bookmarks and flashcards.

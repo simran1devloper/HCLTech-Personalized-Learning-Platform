@@ -39,7 +39,7 @@ def test_staff_changes_and_deletions_survive_a_restart(persistent, client, accou
     assert client.delete(f"{A}/skills/{made['skill_id']}", headers=h).status_code == 204
     # edit one built-in role, delete another
     roles = client.get(f"{A}/career-roles", headers=h).json()["items"]
-    assert len(roles) == 10
+    assert len(roles) == 16
     first, second = roles[0], roles[1]
     assert client.patch(f"{A}/career-roles/{first['slug']}", json={"title": "Edited Title"}, headers=h).status_code == 200
     assert client.delete(f"{A}/career-roles/{second['slug']}", headers=h).json() == {"result": "deleted"}

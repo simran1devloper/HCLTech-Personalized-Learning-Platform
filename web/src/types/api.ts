@@ -119,6 +119,8 @@ export interface RoadmapSummary { roadmap_id: string; goal: string; version: num
 // ---- GET /roadmaps/{id}/progress: everything derived by the backend from stored records ----
 export type MilestoneState = 'completed' | 'in_progress' | 'up_next' | 'locked'
 export interface QuizResult { assessment_id: string; score: number; at: string }
+export interface PracticalTaskSummary { skill_id: string; skill_name: string; title: string; hours: number; status: 'not_started' | 'in_progress' | 'done' }
+export interface PracticalTask extends PracticalTaskSummary { brief: string; requirements: string[]; checked: number[]; link: string; note: string; completed_at: string | null }
 export interface MilestoneProgress {
   item_id: string; skill_id: string; skill_name: string; order: number; kind: string; status: MilestoneState; progress: number
   current_level: number; target_level: number; confidence: number; required_confidence: number; level_reached: boolean
@@ -223,3 +225,9 @@ export interface SectionState { understood: boolean; bookmarked: boolean; note: 
 export interface WorkspaceState { sections: Record<string, SectionState>; progress: { total: number; understood: number; opened: number; bookmarked: number; understood_pct: number; reading_pct: number } }
 export interface KnowledgeCheck { available: boolean; check_id: string | null; status?: string; questions: AssessmentQuestion[]; message?: string }
 export interface KnowledgeCheckResult { check_id: string; score: number; total: number; passed: boolean; results: { question_id: string; correct: boolean; selected: unknown; correct_options: number[]; explanation: string }[] }
+
+export interface CourseModule { position: number; key: string; title: string; topics: string[]; gap_status: 'focus' | 'review' | 'standard' | 'unassessed'; quiz_accuracy: number | null; session_id: string | null; progress: number; quiz_passed?: boolean; completed: boolean }
+export interface Course { skill: string; modules: CourseModule[]; recommended_module?: string | null; current_level?: number; target_level?: number; assessed?: boolean; career_role?: string | null }
+export interface SessionModule { skill: string; skill_name: string; key: string; title: string; position: number; total: number; next: { key: string; title: string } | null }
+export interface ModuleQuiz { quiz_id: string; pass_pct: number; passed_before: boolean; questions: AssessmentQuestion[] }
+export type ModuleQuizResult = Omit<KnowledgeCheckResult, 'check_id'> & { quiz_id: string }

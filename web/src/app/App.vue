@@ -10,6 +10,9 @@ const Layout = computed(() => (route.meta.layout === 'auth' ? AuthLayout : AppSh
 </script>
 
 <template>
-  <component :is="Layout"><RouterView /></component>
+  <component :is="Layout">
+    <!-- moving from one study session to another (the next course module) starts a fresh workspace -->
+    <RouterView v-slot="{ Component, route: r }"><component :is="Component" :key="r.name === 'study-learn' ? String(r.params.id) : String(r.name)" /></RouterView>
+  </component>
   <Toaster />
 </template>

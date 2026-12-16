@@ -11,7 +11,10 @@ from app.domains.assessments.bank.validation import content_hash, validate_quest
 
 PY = {"Python", "Data Structures and Algorithms"}
 PRIORITY = ["Python", "SQL", "Machine Learning", "Agentic AI", "FastAPI", "REST API Design", "Data Structures and Algorithms", "System Design", "RAG", "LangGraph", "MCP",
-            "PostgreSQL", "Redis", "Docker", "Distributed Systems"]
+            "PostgreSQL", "Redis", "Docker", "Distributed Systems",
+            "Spring Boot", "HTML and CSS", "Angular", "C#", "ASP.NET Core", "Entity Framework", "Software Testing Fundamentals", "Selenium", "API Testing",
+            "Test Automation Frameworks", "SAP Fundamentals", "SAP HANA", "SAP Basis Administration", "SAP ABAP", "SAP Fiori and UI5", "Routing and Switching",
+            "LAN Administration"]
 ALL = [(skill, q) for skill, qs in SEED.items() for q in qs]
 
 

@@ -115,10 +115,24 @@ export const historyApi = {
 }
 
 const CS = '/api/v1/content-sessions'
+export const taskApi = {
+  list: (s: Sig = {}) => http<{ items: T.PracticalTaskSummary[] }>('/api/v1/practical-tasks', s),
+  get: (skillId: string, s: Sig = {}) => http<T.PracticalTask>(`/api/v1/practical-tasks/${skillId}`, s),
+  save: (skillId: string, b: { checked: number[]; link: string; note: string; done: boolean }) => http<T.PracticalTask>(`/api/v1/practical-tasks/${skillId}`, { method: 'PUT', body: b }),
+  forSession: (id: string, s: Sig = {}) => http<Partial<Omit<T.PracticalTaskSummary, 'skill_id'>> & { skill_id: string | null }>(`/api/v1/content-sessions/${id}/practical-task`, s),
+}
 export const workspaceApi = {
   pipeline: (id: string, s: Sig = {}) => http<T.PipelineReport>(`${CS}/${id}/pipeline`, s),
   state: (id: string, s: Sig = {}) => http<T.WorkspaceState>(`${CS}/${id}/state`, s),
   setState: (id: string, key: string, b: { understood?: boolean; bookmarked?: boolean; note?: string; opened?: boolean }) => http<T.SectionState>(`${CS}/${id}/sections/${key}/state`, { method: 'PUT', body: b }),
   startCheck: (id: string, key: string, b: { round?: number; n?: number } = {}) => http<T.KnowledgeCheck>(`${CS}/${id}/sections/${key}/knowledge-check`, { method: 'POST', body: b }),
   submitCheck: (checkId: string, answers: Record<string, unknown>) => http<T.KnowledgeCheckResult>(`/api/v1/knowledge-checks/${checkId}/submit`, { method: 'POST', body: { answers } }),
+}
+
+export const courseApi = {
+  modules: (slug: string, s: Sig = {}) => http<T.Course>(`/api/v1/skills/${slug}/modules`, s),
+  open: (slug: string, key: string) => http<{ id: string }>(`/api/v1/skills/${slug}/modules/${key}/session`, { method: 'POST' }),
+  forSession: (id: string, s: Sig = {}) => http<{ module: T.SessionModule | null }>(`/api/v1/content-sessions/${id}/module`, s),
+  startQuiz: (sessionId: string) => http<T.ModuleQuiz>(`/api/v1/content-sessions/${sessionId}/module-quiz`, { method: 'POST' }),
+  submitQuiz: (quizId: string, answers: Record<string, unknown>) => http<T.ModuleQuizResult>(`/api/v1/module-quizzes/${quizId}/submit`, { method: 'POST', body: { answers } }),
 }

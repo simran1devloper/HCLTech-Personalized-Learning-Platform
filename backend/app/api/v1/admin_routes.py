@@ -18,6 +18,7 @@ from app.core.exceptions import ForbiddenError
 from app.core.security import _bearer, decode_token, get_limiter
 from app.domains.admin import audit
 from app.domains.admin.catalogue import CatalogueAdmin
+from app.domains.admin.courses import CourseAdmin
 from app.domains.admin.performance import PerformanceAdmin
 from app.domains.admin.questions import QuestionAdmin
 from app.domains.admin.users import UserAdmin
@@ -285,6 +286,38 @@ def update_role(slug: str, body: RolePatch, actor: str = Staff, c: Container = C
 @staff.delete("/career-roles/{slug}")
 def delete_role(slug: str, actor: str = Staff, c: Container = C):
     return {"result": CatalogueAdmin(c).delete_role(actor, slug)}
+
+
+# ================================================================== skill courses (admin and reviewer)
+class ModuleIn(Strict):
+    key: str | None = Field(None, max_length=120)      # set for an existing module, so renaming keeps learners' work linked
+    title: str = Field(min_length=2, max_length=60)
+    topics: list[str] = Field(min_length=1, max_length=20)
+    concepts: list[str] = Field(default_factory=list, max_length=20)
+
+
+class CourseIn(Strict):
+    modules: list[ModuleIn] = Field(min_length=1, max_length=20)
+
+
+@staff.get("/courses")
+def list_courses(c: Container = C):
+    return {"items": CourseAdmin(c).courses()}
+
+
+@staff.get("/courses/{slug}/concepts")
+def course_concepts(slug: str, c: Container = C):
+    return {"items": [{"name": k, "questions": v} for k, v in CourseAdmin(c).concepts(slug).items()]}
+
+
+@staff.put("/courses/{slug}")
+def save_course(slug: str, body: CourseIn, actor: str = Staff, c: Container = C):
+    return CourseAdmin(c).save(actor, slug, [m.model_dump() for m in body.modules])
+
+
+@staff.delete("/courses/{slug}")
+def reset_course(slug: str, actor: str = Staff, c: Container = C):
+    return {"result": CourseAdmin(c).reset(actor, slug)}
 
 
 # ================================================================== question moderation (admin and reviewer)

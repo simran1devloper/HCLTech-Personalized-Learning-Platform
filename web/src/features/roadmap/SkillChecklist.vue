@@ -6,11 +6,13 @@ import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import Progress from '@/components/ui/Progress.vue'
 import { checklist, type CheckItem, type CheckState } from './checklist'
+import { usePracticalTasks } from '@/features/tasks/usePracticalTasks'
 import type { GraphNode } from '@/types/api'
 
 const props = defineProps<{ nodes: GraphNode[]; locked?: string[]; planned?: string[] }>()
 const isLocked = (i: CheckItem) => i.state !== 'done' && !!props.locked?.includes(i.node.skill_id)
 const router = useRouter()
+const tasks = usePracticalTasks()
 // on narrow screens the checklist sits above the plan, so the long "To do" list starts closed there
 const wide = window.matchMedia?.('(min-width: 1280px)').matches ?? true
 const groups = computed(() => checklist(props.nodes))
@@ -45,7 +47,7 @@ function detail(i: CheckItem) {
       <ul class="mt-1 divide-y">
         <li v-for="i in g.items" :key="i.node.skill_id" :data-state="i.state" class="flex items-center gap-2 py-2">
           <component :is="isLocked(i) ? Lock : LOOK[i.state].icon" class="size-4 shrink-0" :class="isLocked(i) ? 'text-muted-foreground' : LOOK[i.state].tone" aria-hidden="true" />
-          <div class="min-w-0 flex-1"><p class="text-sm font-medium">{{ i.node.name }}</p><p class="text-xs text-muted-foreground">{{ detail(i) }}</p></div>
+          <div class="min-w-0 flex-1"><p class="text-sm font-medium">{{ i.node.name }}</p><p class="text-xs text-muted-foreground">{{ detail(i) }}<span v-if="tasks[i.node.skill_id]?.status === 'done'" data-test="task-done"> · Practical task done</span></p></div>
           <Button v-if="i.state !== 'done'" size="sm" variant="ghost" :aria-label="isLocked(i) ? `Test out of ${i.node.name}` : `Quiz on ${i.node.name}`" @click="router.push({ name: 'assessments', query: { skill: i.node.name } })">{{ isLocked(i) ? 'Test out' : 'Quiz' }}</Button>
         </li>
       </ul>

@@ -362,6 +362,15 @@ content_section_state = sa.Table(
     sa.Column("note", sa.Text, nullable=False, server_default=""), sa.Column("opened_at", UTCDateTime), sa.Column("updated_at", UTCDateTime, nullable=False))
 
 
+# ---------------------------------------------------------------------------------------- practical tasks (revision 0013)
+learner_practical_tasks = sa.Table(
+    "learner_practical_tasks", metadata,
+    sa.Column("learner_id", S(64), primary_key=True), sa.Column("skill_id", S(64), primary_key=True),
+    sa.Column("checked", JSONType, nullable=False), sa.Column("link", sa.Text, nullable=False, server_default=""),
+    sa.Column("note", sa.Text, nullable=False, server_default=""), sa.Column("done", sa.Boolean, nullable=False, server_default=sa.false()),
+    sa.Column("completed_at", UTCDateTime), sa.Column("updated_at", UTCDateTime, nullable=False))
+
+
 # ---------------------------------------------------------------------------------------- staff-managed catalogue (revision 0012)
 career_roles = sa.Table(
     "career_roles", metadata,
@@ -380,3 +389,9 @@ catalogue_deletions = sa.Table(
     "catalogue_deletions", metadata,
     sa.Column("kind", S(12), primary_key=True), sa.Column("item_key", S(120), primary_key=True), sa.Column("deleted_at", UTCDateTime, nullable=False))
 
+# ---------------------------------------------------------------------------------------- courses edited by staff (revision 0014)
+# A row replaces the built-in course of that skill (app/domains/curriculum/data.py); deleting it brings the default back.
+skill_courses = sa.Table(
+    "skill_courses", metadata,
+    sa.Column("skill_slug", S(120), primary_key=True), sa.Column("skill_name", S(120), nullable=False), sa.Column("modules", JSONType, nullable=False),
+    sa.Column("updated_at", UTCDateTime, nullable=False), sa.Column("updated_by", S(64)))

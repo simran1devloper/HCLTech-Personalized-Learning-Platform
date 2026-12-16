@@ -52,6 +52,27 @@ ROLES = [
     CareerRole(slug="software-engineer", title="Software Engineer", requirements=_r(
         ("python", 3.5, 0.8, True), ("sql", 3, 0.7, False), ("api-development", 3, 0.8, True), ("system-design", 3, 0.8, False),
         ("docker", 2.5, 0.5, False), ("cloud-computing", 2.5, 0.5, False))),
+    CareerRole(slug="java-full-stack-developer", title="Java Full Stack Developer", requirements=_r(
+        ("java", 4, 1.0, True), ("spring-boot", 3.5, 0.9, True), ("sql", 3, 0.8, True), ("javascript", 3.5, 0.8, False),
+        ("html-and-css", 3, 0.6, False), ("angular", 3, 0.6, False), ("rest-api-design", 3, 0.7, False), ("microservices", 2.5, 0.5, False),
+        ("git", 3, 0.5, False))),
+    CareerRole(slug="dotnet-full-stack-developer", title=".NET Full Stack Developer", requirements=_r(
+        ("csharp", 4, 1.0, True), ("aspdotnet-core", 3.5, 0.9, True), ("sql", 3, 0.8, True), ("entity-framework", 3, 0.7, False),
+        ("javascript", 3.5, 0.8, False), ("html-and-css", 3, 0.6, False), ("angular", 3, 0.6, False), ("rest-api-design", 3, 0.7, False),
+        ("git", 3, 0.5, False))),
+    CareerRole(slug="automation-test-engineer", title="Automation Test Engineer", requirements=_r(
+        ("software-testing-fundamentals", 4, 1.0, True), ("selenium", 3.5, 0.9, True), ("java", 3, 0.7, False),
+        ("test-automation-frameworks", 3.5, 0.9, True), ("api-testing", 3, 0.8, False), ("sql", 2.5, 0.5, False), ("git", 3, 0.5, False),
+        ("ci-cd", 2.5, 0.5, False))),
+    CareerRole(slug="sap-basis-consultant", title="SAP Basis Consultant", requirements=_r(
+        ("sap-fundamentals", 3.5, 0.9, True), ("sap-basis-administration", 4, 1.0, True), ("sap-hana", 3, 0.8, False),
+        ("linux", 3, 0.7, False), ("sql", 2.5, 0.5, False), ("networking-fundamentals", 2.5, 0.5, False), ("cloud-computing", 2.5, 0.4, False))),
+    CareerRole(slug="sap-abap-developer", title="SAP ABAP Developer", requirements=_r(
+        ("sap-fundamentals", 3, 0.8, True), ("sap-abap", 4, 1.0, True), ("sql", 3, 0.8, True), ("object-oriented-programming", 3, 0.7, False),
+        ("sap-hana", 3, 0.7, False), ("sap-fiori-and-ui5", 2.5, 0.5, False))),
+    CareerRole(slug="network-lan-engineer", title="Network LAN Engineer", requirements=_r(
+        ("networking-fundamentals", 4, 1.0, True), ("routing-and-switching", 4, 1.0, True), ("lan-administration", 3.5, 0.9, True),
+        ("network-security", 3, 0.7, False), ("linux", 2.5, 0.5, False))),
 ]
 
 

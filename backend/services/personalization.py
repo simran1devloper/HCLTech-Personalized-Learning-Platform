@@ -39,15 +39,22 @@ def build_profile(c, user_id: str, level: str, diagnostic_session_id: str | None
 
 def fingerprint(profile: dict | None) -> str:
     """Stable id of everything in the profile that changes generated text; '' for a profile that adds nothing (so unpersonalised caches keep working)."""
-    if not profile or not (profile.get("career") or profile.get("weak") or profile.get("strong")):
+    if not profile or not (profile.get("career") or profile.get("weak") or profile.get("strong") or profile.get("module")):
         return ""
     raw = f"{(profile.get('career') or {}).get('slug', '')}|{','.join(sorted(profile.get('weak', [])))}|{','.join(sorted(profile.get('strong', [])))}"
+    if profile.get("module"):
+        raw += f"|{profile['module']['digest']}"
     return "p" + hashlib.sha256(raw.encode()).hexdigest()[:10]
 
 
 def depth_for(profile: dict | None, section: str) -> str:
     if not profile:
         return "standard"
+    gap = (profile.get("module") or {}).get("status")
+    if gap == "focus" and section in DEEP_SECTIONS:
+        return "deep"
+    if gap == "review" and section in BRIEF_SECTIONS:
+        return "brief"
     if profile.get("weak") and section in DEEP_SECTIONS:
         return "deep"
     if not profile.get("weak") and profile.get("level") == "Expert" and section in BRIEF_SECTIONS:
@@ -72,6 +79,8 @@ def prompt_line(profile: dict | None, section: str) -> str:
         line += f" Depth for this section: {d}."
     if profile.get("career"):
         line += f" Where natural, relate examples to the {profile['career']['title']} role."
+    if profile.get("module"):
+        line += profile["module"]["prompt"]
     return line
 
 
@@ -90,5 +99,6 @@ def scale_section(sec, profile: dict | None):
 def public_summary(profile: dict | None) -> dict[str, Any]:
     """What is stored with the session and shown to the learner (never raw answers)."""
     p = profile or empty_profile()
-    return {"career": p.get("career"), "level": p.get("level"), "weak": p.get("weak", []), "strong": p.get("strong", []), "diagnostic_session_id": p.get("diagnostic_session_id"),
+    module = {k: v for k, v in (p.get("module") or {}).items() if k not in ("prompt", "digest")}
+    return {**({"module": module} if module else {}), "career": p.get("career"), "level": p.get("level"), "weak": p.get("weak", []), "strong": p.get("strong", []), "diagnostic_session_id": p.get("diagnostic_session_id"),
             "fingerprint": fingerprint(p)}

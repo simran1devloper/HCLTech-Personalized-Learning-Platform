@@ -8,6 +8,7 @@ import threading
 from dataclasses import dataclass
 
 from app.core import access
+from app.domains.curriculum.catalogue import CourseCatalogue
 from app.domains.assessments.models import Question
 from app.domains.assessments.seed import seed_questions
 from app.domains.careers.service import ROLES, CareerService
@@ -42,6 +43,7 @@ class Container:
     explorer: ExplorerService | None = None
     history: ContentHistoryStore | None = None   # persistent content sessions (the source of truth for generated study material)
     generation: AssessmentGeneration | None = None   # assessment generation lifecycle (detached runner + replayable events)
+    courses: CourseCatalogue | None = None          # skill courses: built-in defaults plus staff edits
     tutor: TutorStore | None = None   # tutor conversations beyond the basics in LearnerStore: lifecycle, feedback, tool executions, usage
 
 
@@ -65,11 +67,13 @@ def get_container() -> Container:
                 roles = CareerStore(db)
                 roles.seed(ROLES, SkillRegistry(SnapshotSkillRepository(reg.repo)))
                 careers, learner, hist = CareerService(reg, loader=roles.load_all), LearnerStore(db), ContentHistoryStore(db)
+                courses = CourseCatalogue(db)
                 _container = Container(reg, careers, qs, learner, Cache(InMemoryBackend()),
-                                       ResourceService([]), ast_store, QuestionBankService(ast_store, registry=reg), ExplorerService(reg, careers, learner, hist),
+                                       ResourceService([]), ast_store, QuestionBankService(ast_store, registry=reg), ExplorerService(reg, careers, learner, hist, courses=courses),
                                        hist)  # no external search adapter configured by default
                 _container.generation = AssessmentGeneration(_container.bank, ast_store)
                 _container.tutor = TutorStore(db)
+                _container.courses = courses
     return _container
 
 

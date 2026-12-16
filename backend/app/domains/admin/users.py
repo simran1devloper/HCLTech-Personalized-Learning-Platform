@@ -19,7 +19,7 @@ OWNED = (
     (T.assessment_concept_results, "user_id"), (T.assessment_attempts, "learner_id"), (T.skill_evidence, "learner_id"),
     (T.proficiency_snapshots, "learner_id"), (T.learning_paths, "learner_id"), (T.learning_goals, "learner_id"),
     (T.content_session_feedback, "user_id"), (T.content_sessions, "user_id"), (T.learning_history, "user_id"),
-    (T.idempotency_keys, "user_id"), (T.user_roles, "user_id"),
+    (T.idempotency_keys, "user_id"), (T.user_roles, "user_id"), (T.learner_practical_tasks, "learner_id"),
 )
 ANONYMISED = ((T.generation_jobs, "requested_by"), (T.courses, "created_by"), (T.user_roles, "granted_by"), (T.audit_log, "user_id"))
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMutation } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
@@ -10,6 +10,9 @@ import Badge from '@/components/ui/Badge.vue'
 import Progress from '@/components/ui/Progress.vue'
 import { checks, pct, shortDate, studyLevel } from './milestone'
 import { historyApi } from '@/services/api'
+import PracticalTask from '@/features/tasks/PracticalTask.vue'
+import { STATUS_LABEL } from '@/features/tasks/status'
+import { usePracticalTasks } from '@/features/tasks/usePracticalTasks'
 import type { MilestoneProgress } from '@/types/api'
 
 const props = defineProps<{ m: MilestoneProgress; next?: boolean; weeks?: string | null }>()
@@ -19,6 +22,9 @@ const STATE = {
   up_next: { label: 'Up next', tone: 'neutral', icon: Circle }, locked: { label: 'Locked', tone: 'warning', icon: Lock },
 } as const
 const state = computed(() => STATE[props.m.status])
+const tasks = usePracticalTasks()
+const task = computed(() => tasks.value[props.m.skill_id])
+const showTask = ref(false)
 const list = computed(() => checks(props.m))
 const ticked = computed(() => list.value.filter((c) => c.done).length)
 const takeQuiz = () => router.push({ name: 'assessments', query: { skill: props.m.skill_name } })
@@ -79,6 +85,11 @@ const openResult = (id: string) => router.push({ name: 'assessment-run', params:
       <div v-if="m.status !== 'completed' && m.objectives.length" class="mt-2 text-xs text-muted-foreground"><p class="font-medium">Learning objectives</p>
         <ul class="list-disc pl-5"><li v-for="o in m.objectives" :key="o">{{ o }}</li></ul></div>
       <p v-if="m.tutor_chats" class="mt-1 text-xs text-muted-foreground">{{ m.tutor_chats }} AI Tutor chat{{ m.tutor_chats > 1 ? 's' : '' }} on this skill (does not count toward completion).</p>
+    </details>
+
+    <details v-if="task" class="mt-2" @toggle="showTask = ($event.target as HTMLDetailsElement).open">
+      <summary class="w-fit cursor-pointer text-xs font-medium">Practical task: {{ task.title }} · {{ STATUS_LABEL[task.status] }}</summary>
+      <PracticalTask v-if="showTask" :skill-id="m.skill_id" class="mt-2" />
     </details>
 
     <div class="mt-3 flex flex-wrap gap-2">

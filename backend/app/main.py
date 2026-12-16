@@ -12,9 +12,13 @@ from app.api.v1.assessment_routes import router as assessment_router
 from app.api.v1.diagnostic_routes import router as diagnostic_router
 from app.api.v1.extra_routes import router as extra_router
 from app.api.v1.history_routes import router as history_router
+from app.api.v1.module_routes import router as module_router
+from app.api.v1.module_routes import session_router as module_session_router
+from app.api.v1.module_routes import quiz_router as module_quiz_router
 from app.api.v1.routes import router as v1_router
 from app.api.v1.skill_explorer_routes import router as explorer_router
 from app.api.v1.tutor_routes import router as tutor_router
+from app.api.v1.task_routes import router as task_router
 from app.api.v1.workspace_routes import router as workspace_router
 from app.core.exceptions import AppError, error_body
 from app.observability.metrics import metrics
@@ -30,7 +34,11 @@ def install(app: FastAPI) -> None:
     app.include_router(extra_router)
     app.include_router(tutor_router)
     app.include_router(history_router)
+    app.include_router(module_router)
+    app.include_router(module_session_router)
+    app.include_router(module_quiz_router)
     app.include_router(workspace_router)
+    app.include_router(task_router)
     app.include_router(admin_routes.admins)
     app.include_router(admin_routes.staff)
 
