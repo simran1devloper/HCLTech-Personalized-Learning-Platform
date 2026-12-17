@@ -39,6 +39,7 @@ export const explorerApi = {
   resources: (skill: string, limit = 5) => http<{ items: { resource: T.Resource; score: number }[]; warnings: string[]; sources_configured: number }>('/api/v1/resources/discover', { method: 'POST', body: { skill, limit } }),
 }
 export const careerApi = {
+  community: (s: Sig = {}) => http<T.RoleCommunity>('/api/v1/community/roles', s),
   roles: (s: Sig = {}) => http<T.CareerRole[]>('/api/v1/careers', s),
   readiness: (slug: string, s: Sig = {}) => http<T.Readiness>(`/api/v1/careers/${slug}/readiness`, s),
   goals: (s: Sig = {}) => http<T.Goal[]>('/api/v1/goals', s),

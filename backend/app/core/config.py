@@ -66,6 +66,8 @@ class AppSettings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
     ANTHROPIC_BASE_URL: str = "https://api.anthropic.com/v1"
+    # Dashboard "Who is upskilling": show made-up sample numbers (labelled as such on screen). Set to false to count real learners.
+    COMMUNITY_SAMPLE_DATA: bool = True
     # OpenRouter (hosted models behind one key). Put OPENROUTER_API_KEY in .env and add "openrouter" to LLM_PROVIDERS.
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = "openai/gpt-4o-mini"

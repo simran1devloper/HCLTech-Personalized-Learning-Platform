@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, Query
 
 from app.api.v1.schemas import (DiscoverSkillsIn, GoalIn, Page, ResourceDiscoverIn, RoadmapGenerateIn, SkillOut)
+from app.core.config import get_settings
 from app.core.container import Container, get_container
 from app.core.exceptions import NotFoundError
 from app.core.security import idempotency, idempotency_key, rate_limited_user
@@ -62,6 +63,27 @@ def list_careers(user: str = U, c: Container = C):
     if goals and (mine := c.careers.get_role(goals[-1]["role_slug"])) and mine.status == "archived":
         roles = [*roles, mine]                     # a retired role stays visible to the learner who chose it
     return [{"slug": r.slug, "title": r.title, "status": r.status, "requirements": [x.model_dump() for x in r.requirements]} for r in roles]
+
+
+# the roles the dashboard always lists, even while nobody has chosen them yet
+FOCUS_ROLES = ("java-full-stack-developer", "dotnet-full-stack-developer", "automation-test-engineer",
+               "sap-basis-consultant", "sap-abap-developer", "network-lan-engineer")
+
+
+# invented figures for demonstrations; the response says so (sample=true) and the dashboard labels them
+SAMPLE_LEARNERS = {"java-full-stack-developer": 420, "dotnet-full-stack-developer": 185, "automation-test-engineer": 240,
+                   "sap-basis-consultant": 130, "sap-abap-developer": 165, "network-lan-engineer": 150}
+SAMPLE_OTHER = 310
+
+
+@router.get("/community/roles", tags=["careers"])
+def community_roles(user: str = U, c: Container = C):
+    """How many learners are upskilling towards each role. Aggregate counts only."""
+    sample = get_settings().COMMUNITY_SAMPLE_DATA
+    counts = SAMPLE_LEARNERS if sample else c.store.learners_per_role()
+    focus = [{"slug": r.slug, "title": r.title, "learners": counts.get(r.slug, 0)} for s in FOCUS_ROLES if (r := c.careers.get_role(s)) and r.status == "active"]
+    total = sum(counts.values()) + (SAMPLE_OTHER if sample else 0)
+    return {"sample": sample, "total_learners": total, "focus": sorted(focus, key=lambda x: -x["learners"]), "other_learners": total - sum(x["learners"] for x in focus)}
 
 
 @router.post("/goals", status_code=201, tags=["goals"])

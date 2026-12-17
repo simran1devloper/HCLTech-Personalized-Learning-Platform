@@ -22,6 +22,7 @@ const setup = async (s: Promise<AnalyticsSummary> | AnalyticsSummary) => {
   vi.spyOn(api.analyticsApi, 'summary').mockImplementation(() => Promise.resolve(s) as any)
   vi.spyOn(api.assessmentApi, 'list').mockResolvedValue({ items: [{ assessment_id: 'a1', skill_id: 'p', skill: 'Python', status: 'completed', started_at: new Date().toISOString(), completed_at: new Date().toISOString(), n_questions: 3, score: 0.8 }], total: 1, offset: 0, limit: 5 })
   vi.spyOn(api.careerApi, 'roles').mockResolvedValue([])
+  vi.spyOn(api.careerApi, 'community').mockResolvedValue({ sample: false, total_learners: 7, focus: [{ slug: 'java-full-stack-developer', title: 'Java Full Stack Developer', learners: 4 }, { slug: 'network-lan-engineer', title: 'Network LAN Engineer', learners: 0 }], other_learners: 3 })
   const r = await mountApp(DashboardPage); useAuthStore().$patch({ user: { id: 'u', name: 'Asha Kumar', email: 'a@e.com' } }); await flushPromises(); return r
 }
 
@@ -34,6 +35,11 @@ describe('Dashboard', () => {
     expect(t).toContain('Prompt Engineering'); expect(t).toContain('RAG'); expect(t).toContain('Blocked by prerequisites'); expect(t).toContain('2-day assessment streak.')
     expect(wrapper.findAll('[data-test=chart]').length).toBeGreaterThanOrEqual(3)
     expect(wrapper.find('[data-label="Weekly activity chart"]').attributes('data-summary')).toContain('2 in total')
+  })
+  it('shows how many learners are working towards each focus role', async () => {
+    const { wrapper } = await setup(summary())
+    const card = wrapper.get('[data-test=role-community]').text()
+    expect(card).toContain('7 learners have set a career goal'); expect(card).toContain('Java Full Stack Developer'); expect(card).toContain('4 learners'); expect(card).toContain('0 learners'); expect(card).toContain('Other roles: 3')
   })
   it('shows empty/CTA states for a new learner (no goal, no data) — no fake figures', async () => {
     const { wrapper } = await setup(summary({ skills_assessed: 0, assessments_completed: 0, proficiency_series: [], accuracy_trend: [], career: null, roadmap_completion: { done: 0, total: 0, ratio: null, roadmaps: [] }, insights: [{ kind: 'start', text: 'No assessments completed yet.' }] }))

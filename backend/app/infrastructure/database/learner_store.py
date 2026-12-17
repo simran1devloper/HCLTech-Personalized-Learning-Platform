@@ -2,6 +2,8 @@
 read another learner's rows."""
 from __future__ import annotations
 
+from collections import Counter
+
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -151,6 +153,13 @@ class LearnerStore:
         with self.db.begin() as c:
             rows = c.execute(select(g).where(g.c.learner_id == learner_id).order_by(g.c.created_at)).all()
         return [{k: r._mapping[k] for k in ("goal_id", "role_slug", "hours_per_week", "created_at")} for r in rows]
+
+    def learners_per_role(self) -> dict[str, int]:
+        """How many learners currently aim at each role: one vote each, their latest goal. Counts only, no identities."""
+        g = T.learning_goals
+        with self.db.begin() as c:
+            rows = c.execute(select(g.c.learner_id, g.c.role_slug).order_by(g.c.created_at)).all()
+        return dict(Counter(dict((r.learner_id, r.role_slug) for r in rows).values()))
 
     # ---- tutor conversations ----
     def create_conversation(self, learner_id: str, conv_id: str, title: str, skill_id: str | None, language: str) -> None:

@@ -245,3 +245,6 @@ export interface Course { skill: string; modules: CourseModule[]; recommended_mo
 export interface SessionModule { skill: string; skill_name: string; key: string; title: string; position: number; total: number; has_quiz?: boolean; next: { key: string; title: string } | null }
 export interface ModuleQuiz { quiz_id: string; pass_pct: number; passed_before: boolean; questions: AssessmentQuestion[] }
 export type ModuleQuizResult = Omit<KnowledgeCheckResult, 'check_id'> & { quiz_id: string }
+
+/** Learners per career goal: aggregate counts, each learner counted once under their latest goal. */
+export interface RoleCommunity { sample: boolean; total_learners: number; focus: { slug: string; title: string; learners: number }[]; other_learners: number }

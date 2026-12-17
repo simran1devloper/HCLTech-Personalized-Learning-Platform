@@ -14,6 +14,7 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import StatTile from '@/features/dashboard/StatTile.vue'
+import RoleCommunity from '@/features/dashboard/RoleCommunity.vue'
 import GoalDialog from '@/features/dashboard/GoalDialog.vue'
 import { accuracyOption, describeAccuracy, describeProficiency, describeWeekly, proficiencyBarsOption, weeklyActivityOption } from '@/features/dashboard/chartOptions'
 import { useAssessmentList, useSummary } from '@/composables/queries'
@@ -122,6 +123,8 @@ const hasActivity = computed(() => (s.value?.assessments_completed ?? 0) > 0)
             </ul>
           </CardContent>
         </Card>
+
+        <RoleCommunity class="lg:col-span-3" />
 
         <Card class="lg:col-span-3">
           <CardHeader title="Learning insights" :description="s?.insights_basis">
