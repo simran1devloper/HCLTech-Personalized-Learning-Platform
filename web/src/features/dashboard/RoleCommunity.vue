@@ -4,7 +4,6 @@ import Card from '@/components/ui/Card.vue'
 import CardHeader from '@/components/ui/CardHeader.vue'
 import CardContent from '@/components/ui/CardContent.vue'
 import Progress from '@/components/ui/Progress.vue'
-import Badge from '@/components/ui/Badge.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import { careerApi } from '@/services/api'
@@ -16,9 +15,7 @@ const plural = (n: number) => `${n} learner${n === 1 ? '' : 's'}`
 
 <template>
   <Card data-test="role-community">
-    <CardHeader title="Who is upskilling" description="Learners by current career goal, across the platform">
-      <template #action><Badge v-if="q.data.value?.sample" tone="warning">Sample data</Badge></template>
-    </CardHeader>
+    <CardHeader title="Who is upskilling" description="Learners by current career goal, across the platform" />
     <CardContent class="space-y-3">
       <Skeleton v-if="q.isPending.value" class="h-32" />
       <ErrorState v-else-if="q.isError.value" :message="(q.error.value as Error).message" @retry="q.refetch()" />
