@@ -3,6 +3,7 @@ import StudyWorkspacePage from './StudyWorkspacePage.vue'
 import { mountApp, flushPromises } from '@/test-utils'
 import * as api from '@/services/api'
 import { ApiError } from '@/services/http'
+import { projectFixture } from '@/features/tasks/fixture'
 import type { ContentSessionDetail, PipelineReport, SectionState, WorkspaceState } from '@/types/api'
 
 const KEYS = ['summary', 'key_concepts', 'deep_dive', 'real_world_applications', 'viva_voice', 'practical_guide', 'learning_roadmap', 'flashcards', 'recommendations']
@@ -187,17 +188,17 @@ describe('navigation, knowledge check and tutor', () => {
   })
   it('previews the practical task until the guide is finished, and shows it once every section is understood', async () => {
     const summary = { skill_id: 'sk1', skill_name: 'Python', title: 'Expense tracker', hours: 3, status: 'not_started' as const }
-    vi.spyOn(api.taskApi, 'get').mockResolvedValue({ ...summary, brief: 'Build it.', requirements: ['Do one thing'], checked: [], link: '', note: '', completed_at: null })
+    vi.spyOn(api.taskApi, 'get').mockResolvedValue(projectFixture(summary))
     const reading = setup(); reading.spies.task.mockResolvedValue(summary)
     const a = await reading.mount()
     expect(a.wrapper.get('[data-test=task-preview]').text()).toContain('Expense tracker'); expect(a.wrapper.find('[data-test=practical-task]').exists()).toBe(false)
     vi.restoreAllMocks()
-    vi.spyOn(api.taskApi, 'get').mockResolvedValue({ ...summary, brief: 'Build it.', requirements: ['Do one thing'], checked: [], link: '', note: '', completed_at: null })
+    vi.spyOn(api.taskApi, 'get').mockResolvedValue(projectFixture(summary))
     const all = Object.fromEntries(['summary', 'key_concepts', 'deep_dive', 'real_world_applications', 'interview_qa', 'practical_guide', 'learning_roadmap', 'flashcards', 'recommendations'].map((k) => [k, { understood: true }]))
     const done = setup({ state: all }); done.spies.task.mockResolvedValue(summary)
     const b = await done.mount(); await flushPromises()
     expect(b.wrapper.text()).toContain('Now try it yourself'); expect(b.wrapper.text()).toContain('Do one thing')
-    expect(btn(b.wrapper, 'Mark task as done').attributes('disabled')).toBeDefined()
+    expect(btn(b.wrapper, 'Submit project').attributes('disabled')).toBeDefined()
   })
   it('offers a knowledge check only under teaching sections', async () => {
     const { mount } = setup(); const { wrapper } = await mount()

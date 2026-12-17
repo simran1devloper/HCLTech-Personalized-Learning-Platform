@@ -120,7 +120,21 @@ export interface RoadmapSummary { roadmap_id: string; goal: string; version: num
 export type MilestoneState = 'completed' | 'in_progress' | 'up_next' | 'locked'
 export interface QuizResult { assessment_id: string; score: number; at: string }
 export interface PracticalTaskSummary { skill_id: string; skill_name: string; title: string; hours: number; status: 'not_started' | 'in_progress' | 'done' }
-export interface PracticalTask extends PracticalTaskSummary { brief: string; requirements: string[]; checked: number[]; link: string; note: string; completed_at: string | null }
+export interface TaskMilestone {
+  index: number; title: string; done: boolean; objective: string; minutes: number; concepts: string[]; steps: string[]; expected: string; acceptance: string[]
+  hints: string[]; starter: string; constraints: string[]; resources: { title: string; url: string }[]
+}
+export interface TaskDeliverable { key: string; label: string; required: boolean; needs: 'links' | 'repository' | 'notes' | 'decisions' | 'learnings' | 'any'; hint: string }
+export interface PracticalTask extends PracticalTaskSummary {
+  brief: string; requirements: string[]; checked: number[]; link: string; note: string; decisions: string; challenges: string; learnings: string; completed_at: string | null
+  /** false: only the requirements are known, so each milestone is a title without written instructions */
+  rich: boolean; level: 'Beginner' | 'Intermediate' | 'Expert'; difficulty: string; scenario: string; outcome: string; technologies: string[]
+  milestones: TaskMilestone[]; deliverables: TaskDeliverable[]
+  submission: { status: 'not_submitted' | 'submitted'; submitted_at: string | null }
+  /** What the server can do. All false today: no file uploads, no reviewer, no automatic checking of the work. */
+  capabilities: { attachments: boolean; review: boolean; verification: boolean }
+}
+export interface TaskProgress { checked: number[]; link: string; note: string; decisions: string; challenges: string; learnings: string; done: boolean }
 export interface MilestoneProgress {
   item_id: string; skill_id: string; skill_name: string; order: number; kind: string; status: MilestoneState; progress: number
   current_level: number; target_level: number; confidence: number; required_confidence: number; level_reached: boolean

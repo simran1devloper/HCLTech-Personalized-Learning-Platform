@@ -118,7 +118,7 @@ const CS = '/api/v1/content-sessions'
 export const taskApi = {
   list: (s: Sig = {}) => http<{ items: T.PracticalTaskSummary[] }>('/api/v1/practical-tasks', s),
   get: (skillId: string, s: Sig = {}) => http<T.PracticalTask>(`/api/v1/practical-tasks/${skillId}`, s),
-  save: (skillId: string, b: { checked: number[]; link: string; note: string; done: boolean }) => http<T.PracticalTask>(`/api/v1/practical-tasks/${skillId}`, { method: 'PUT', body: b }),
+  save: (skillId: string, b: T.TaskProgress) => http<T.PracticalTask>(`/api/v1/practical-tasks/${skillId}`, { method: 'PUT', body: b }),
   forSession: (id: string, s: Sig = {}) => http<Partial<Omit<T.PracticalTaskSummary, 'skill_id'>> & { skill_id: string | null }>(`/api/v1/content-sessions/${id}/practical-task`, s),
 }
 export const workspaceApi = {

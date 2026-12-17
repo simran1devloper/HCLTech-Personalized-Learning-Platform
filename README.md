@@ -61,7 +61,8 @@ Set in `.env`. See [.env.example](.env.example) for more options.
 | --- | --- |
 | `SECRET_KEY` | Signs login tokens (32+ characters) |
 | `ENVIRONMENT` | `development` or `production` |
-| `LLM_PROVIDERS` | Providers in priority order, e.g. `openrouter,gemini` |
+| `LLM_PROVIDERS` | Providers in priority order, e.g. `anthropic` or `anthropic,openrouter` |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | Anthropic (Claude); the model defaults to `claude-sonnet-5-5` |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | OpenRouter |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Google Gemini |
 | `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `OLLAMA_API_KEY` | Ollama (the key is only needed for hosted Ollama) |
