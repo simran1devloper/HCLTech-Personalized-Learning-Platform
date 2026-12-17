@@ -62,6 +62,10 @@ class AppSettings(BaseSettings):
     OLLAMA_NUM_CTX: int = 4096  # prompts are < 700 tokens and outputs <= 1800: a bigger window only wastes RAM (KV cache) and time
     # Reasoning models stream a long chain of thought first and it uses up the output budget; study content wants the answer only.
     OLLAMA_DISABLE_THINKING: bool = True
+    # Anthropic (Claude, native Messages API). Put ANTHROPIC_API_KEY in .env and add "anthropic" to LLM_PROVIDERS.
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-sonnet-5-5"
+    ANTHROPIC_BASE_URL: str = "https://api.anthropic.com/v1"
     # OpenRouter (hosted models behind one key). Put OPENROUTER_API_KEY in .env and add "openrouter" to LLM_PROVIDERS.
     OPENROUTER_API_KEY: str = ""
     OPENROUTER_MODEL: str = "openai/gpt-4o-mini"

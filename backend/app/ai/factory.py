@@ -4,6 +4,7 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 
 from app.ai.model_router import ModelRouter
+from app.ai.providers.anthropic import AnthropicProvider
 from app.ai.providers.gemini import GeminiProvider
 from app.ai.providers.ollama import OllamaProvider
 from app.ai.providers.openai_compat import OpenAICompatProvider
@@ -39,6 +40,8 @@ def build_router(s: AppSettings) -> ModelRouter:
                                      relative_latency=2.0 if local else 0.8, quality_tier=2)
             providers.append(OllamaProvider(s.OLLAMA_MODEL, s.OLLAMA_BASE_URL, s.OLLAMA_API_KEY, capabilities=caps, basic_auth=s.OLLAMA_BASIC_AUTH,
                                             num_ctx=s.OLLAMA_NUM_CTX or None, disable_thinking=s.OLLAMA_DISABLE_THINKING))
+        elif name in ("anthropic", "claude") and s.ANTHROPIC_API_KEY.strip():      # without a key the entry is skipped, so listing it is always safe
+            providers.append(AnthropicProvider(s.ANTHROPIC_MODEL, s.ANTHROPIC_API_KEY.strip(), s.ANTHROPIC_BASE_URL))
         elif name == "openrouter" and s.OPENROUTER_API_KEY.strip():       # without a key the entry is skipped, so listing it is always safe
             providers.append(OpenRouterProvider(s.OPENROUTER_MODEL, s.OPENROUTER_API_KEY.strip(), s.OPENROUTER_BASE_URL, s.OPENROUTER_REFERER, s.OPENROUTER_TITLE))
         elif name in ("openai", "openai_compat") and (s.OPENAI_API_KEY or "localhost" in s.OPENAI_BASE_URL):

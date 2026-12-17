@@ -22,7 +22,9 @@ def _retry_after(headers) -> float | None:
 
 def classify_http_error(status: int, body: str = "", headers=None) -> ProviderError:
     """429: wait and retry. 5xx/408: retry. 401/402/403: fail over without retry. Other 4xx are caller errors: never retry or fail over."""
-    if status in (401, 402, 403):
+    if status == 402:     # e.g. OpenRouter: the account balance cannot pay for the requested max_tokens
+        return ProviderAccountError("provider has no credit left for this request (HTTP 402): add credit to the account or use a model with a free tier")
+    if status in (401, 403):
         return ProviderAccountError(f"provider refused the account/key (HTTP {status})")
     if status == 429:
         return ProviderRateLimitError("provider returned HTTP 429", retry_after_s=_retry_after(headers))
