@@ -18,6 +18,18 @@ API_VERSION = "2023-06-01"
 JSON_ONLY = "Reply with a single valid JSON value and nothing else: no prose, no markdown fences."
 
 
+def _error(r: httpx.Response):
+    """The shared classification, with Anthropic's own explanation for a rejected request (it never contains the key)."""
+    err = classify_http_error(r.status_code, headers=r.headers)
+    try:
+        detail = (r.json().get("error") or {}).get("message")
+    except ValueError:
+        detail = None
+    if detail and r.status_code not in (401, 402, 403, 429) and r.status_code < 500:
+        err.args = (f"{err.args[0]}: {detail[:200]}",)
+    return err
+
+
 class AnthropicProvider(BaseHTTPProvider):
     name = "anthropic"
 
@@ -30,7 +42,7 @@ class AnthropicProvider(BaseHTTPProvider):
 
     def _body(self, prompt: str, p: GenerationParams, json_mode: bool, stream: bool = False) -> dict:
         system = "\n\n".join(x for x in (p.system, JSON_ONLY if json_mode else "") if x)
-        body = {"model": self.model, "max_tokens": p.max_output_tokens, "temperature": min(1.0, max(0.0, p.temperature)), "stream": stream,
+        body = {"model": self.model, "max_tokens": p.max_output_tokens, "stream": stream,   # no temperature: current Claude models reject it
                 "messages": [{"role": r if r in ("user", "assistant") else "user", "content": c} for r, c in p.history] + [{"role": "user", "content": prompt}]}
         if system:
             body["system"] = system
@@ -39,7 +51,7 @@ class AnthropicProvider(BaseHTTPProvider):
     async def _call(self, prompt, params, json_mode):
         r = await self._client.post(f"{self.base_url}/messages", headers=self._headers(), json=self._body(prompt, params, json_mode), timeout=params.timeout_s)
         if r.status_code >= 400:
-            raise classify_http_error(r.status_code, headers=r.headers)
+            raise _error(r)
         d = r.json()
         text = "".join(b.get("text", "") for b in d.get("content") or [] if b.get("type") == "text")
         u = d.get("usage") or {}
@@ -50,7 +62,8 @@ class AnthropicProvider(BaseHTTPProvider):
         async with self._client.stream("POST", f"{self.base_url}/messages", headers=self._headers(),
                                        json=self._body(prompt, params, params.json_mode, True), timeout=params.timeout_s) as r:
             if r.status_code >= 400:
-                raise classify_http_error(r.status_code, headers=r.headers)
+                await r.aread()
+                raise _error(r)
             tokens_in = tokens_out = 0
             finish = None
             async for line in r.aiter_lines():
