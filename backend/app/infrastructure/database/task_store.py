@@ -25,11 +25,12 @@ class TaskStore:
             r = c.execute(select(P).where(P.c.learner_id == user_id, P.c.skill_id == skill_id)).first()
         return dict(r._mapping) if r else None
 
-    def save(self, user_id: str, skill_id: str, *, checked: list[int], link: str, note: str, done: bool) -> None:
+    def save(self, user_id: str, skill_id: str, *, checked: list[int], link: str, note: str, done: bool,
+             decisions: str = "", challenges: str = "", learnings: str = "") -> None:
         now = datetime.now(timezone.utc)
         previous = self.get(user_id, skill_id)
         completed = ((previous or {}).get("completed_at") or now) if done else None
-        values = {"checked": checked, "link": link, "note": note, "done": done, "completed_at": completed, "updated_at": now}
+        values = {"checked": checked, "link": link, "note": note, "done": done, "decisions": decisions, "challenges": challenges, "learnings": learnings, "completed_at": completed, "updated_at": now}
         with self.db.begin() as c:
             c.execute(insert_for(self.db, P).values(learner_id=user_id, skill_id=skill_id, **values)
                       .on_conflict_do_update(index_elements=[P.c.learner_id, P.c.skill_id], set_=values))

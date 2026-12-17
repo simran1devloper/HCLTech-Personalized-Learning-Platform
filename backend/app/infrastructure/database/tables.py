@@ -368,7 +368,9 @@ learner_practical_tasks = sa.Table(
     sa.Column("learner_id", S(64), primary_key=True), sa.Column("skill_id", S(64), primary_key=True),
     sa.Column("checked", JSONType, nullable=False), sa.Column("link", sa.Text, nullable=False, server_default=""),
     sa.Column("note", sa.Text, nullable=False, server_default=""), sa.Column("done", sa.Boolean, nullable=False, server_default=sa.false()),
-    sa.Column("completed_at", UTCDateTime), sa.Column("updated_at", UTCDateTime, nullable=False))
+    sa.Column("completed_at", UTCDateTime), sa.Column("updated_at", UTCDateTime, nullable=False),
+    sa.Column("decisions", sa.Text, nullable=False, server_default=""), sa.Column("challenges", sa.Text, nullable=False, server_default=""),
+    sa.Column("learnings", sa.Text, nullable=False, server_default=""))      # revision 0015: the written part of a submission
 
 
 # ---------------------------------------------------------------------------------------- staff-managed catalogue (revision 0012)

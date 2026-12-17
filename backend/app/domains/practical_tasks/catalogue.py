@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from app.domains.practical_tasks.projects import RICH, Deliverable, Milestone
 from app.domains.skill_registry.normalize import slugify
 
 
@@ -16,6 +17,13 @@ class Task(NamedTuple):
     title: str
     brief: str
     requirements: tuple[str, ...]
+    # written for fully developed projects only (see projects.py); empty for the others
+    scenario: str = ""
+    outcome: str = ""
+    difficulty: str = ""
+    technologies: tuple[str, ...] = ()
+    milestones: tuple[Milestone, ...] = ()
+    deliverables: tuple[Deliverable, ...] = ()
 
 
 def _t(name: str, hours: int, title: str, brief: str, *requirements: str) -> Task:
@@ -135,4 +143,5 @@ _ALL = (
        "Draw the topology", "Design the IP addressing and DHCP ranges", "Plan who can reach what", "Write a fault-finding checklist"),
 )
 
-TASKS: dict[str, Task] = {t.slug: t for t in _ALL}      # by skill slug: skill ids differ between databases
+TASKS: dict[str, Task] = {t.slug: (t._replace(**RICH[t.slug], requirements=tuple(m.title for m in RICH[t.slug]["milestones"])) if t.slug in RICH else t)
+                          for t in _ALL}      # by skill slug: skill ids differ between databases
