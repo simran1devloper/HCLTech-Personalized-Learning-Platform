@@ -12,6 +12,7 @@ from app.core.config import get_settings
 from app.core.container import Container, get_container
 from app.core.exceptions import NotFoundError
 from app.core.security import idempotency, idempotency_key, rate_limited_user
+from app.domains.admin import access_requests
 from app.domains.learning_intelligence.skill_gap import analyze
 from app.domains.roadmap_engine.engine import complete_milestone
 from app.domains.roadmap_engine.progress import build_progress, ensure_roadmap, live_roadmap, replan, roadmap_for
@@ -74,6 +75,12 @@ FOCUS_ROLES = ("java-full-stack-developer", "dotnet-full-stack-developer", "auto
 SAMPLE_LEARNERS = {"java-full-stack-developer": 420, "dotnet-full-stack-developer": 185, "automation-test-engineer": 240,
                    "sap-basis-consultant": 130, "sap-abap-developer": 165, "network-lan-engineer": 150}
 SAMPLE_OTHER = 310
+
+
+@router.post("/reviewer-access-request", tags=["access"])
+def request_reviewer_access(user: str = U, c: Container = C):
+    """Asks an administrator for reviewer access. It grants nothing by itself."""
+    return {"status": access_requests.ask(c.store.db, user)}
 
 
 @router.get("/community/roles", tags=["careers"])

@@ -373,6 +373,14 @@ learner_practical_tasks = sa.Table(
     sa.Column("learnings", sa.Text, nullable=False, server_default=""))      # revision 0015: the written part of a submission
 
 
+# a learner asking for reviewer access; an administrator decides (revision 0016)
+access_requests = sa.Table(
+    "access_requests", metadata,
+    sa.Column("user_id", S(64), primary_key=True), sa.Column("status", S(10), nullable=False), sa.Column("requested_at", UTCDateTime, nullable=False),
+    sa.Column("decided_at", UTCDateTime), sa.Column("decided_by", S(64)),
+    sa.CheckConstraint("status IN ('pending','approved','declined')", name="status_values"))
+
+
 # ---------------------------------------------------------------------------------------- staff-managed catalogue (revision 0012)
 career_roles = sa.Table(
     "career_roles", metadata,

@@ -19,7 +19,7 @@ def admin_routes():
 
 
 def call(client, method, path, headers=None):
-    url = re.sub(r"\{role\}", "reviewer", path)
+    url = re.sub(r"\{role\}", "reviewer", path).replace("{decision}", "approve")
     url = re.sub(r"\{[^}]+\}", "missing-id", url)
     return client.request(method, url, headers=headers, json={} if method in ("POST", "PUT", "PATCH", "DELETE") else None)
 

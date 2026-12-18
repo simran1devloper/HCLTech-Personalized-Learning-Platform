@@ -16,6 +16,7 @@ from app.core.config import AppSettings, get_settings
 from app.core.container import Container, get_container
 from app.core.exceptions import ForbiddenError
 from app.core.security import _bearer, decode_token, get_limiter
+from app.domains.admin import access_requests
 from app.domains.admin.submissions import submissions
 from app.domains.admin import audit
 from app.domains.admin.catalogue import CatalogueAdmin
@@ -218,6 +219,17 @@ def compare(users: list[str] = Query(min_length=2, max_length=4), role: str | No
     out = PerformanceAdmin(c).compare(users, role_slug=role, days=days)
     _viewed(c, actor, "performance.compare", "user", [x["user_id"] for x in out["learners"]], {"days": days})
     return out
+
+
+@admins.get("/access-requests")
+def list_access_requests(c: Container = C):
+    return {"items": access_requests.pending(c.store.db)}
+
+
+@admins.post("/access-requests/{user_id}/{decision}", status_code=204)
+def decide_access_request(user_id: str, decision: Literal["approve", "decline"], actor: str = Admin, c: Container = C):
+    access_requests.decide(c.store.db, actor, user_id, decision == "approve")
+    return Response(status_code=204)
 
 
 @staff.get("/submissions")
