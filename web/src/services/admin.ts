@@ -13,6 +13,10 @@ export interface LearnerPerformance {
   user: AdminUserDetail; summary: AnalyticsSummary
   attempts: { attempt_id: string; kind: 'assessment' | 'diagnostic'; skill: string; status: string; started_at: string; questions: number; score: number | null }[]
 }
+export interface Submission {
+  user_id: string; name: string; email: string; skill_id: string; skill: string; title: string; submitted_at: string | null
+  link: string; note: string; decisions: string; challenges: string; learnings: string
+}
 export type Scope = 'role' | 'skill'
 export type Tab = 'readiness' | 'proficiency' | 'improvement' | 'engagement'
 export interface RankRow {
@@ -92,4 +96,8 @@ export const courseAdminApi = {
   concepts: (slug: string, s: { signal?: AbortSignal } = {}) => http<{ items: { name: string; questions: number }[] }>(`/api/v1/admin/courses/${encodeURIComponent(slug)}/concepts`, s),
   save: (slug: string, modules: AdminModule[]) => http<AdminCourse>(`/api/v1/admin/courses/${encodeURIComponent(slug)}`, { method: 'PUT', body: { modules } }),
   reset: (slug: string) => http<{ result: 'reset' | 'deleted' }>(`/api/v1/admin/courses/${encodeURIComponent(slug)}`, { method: 'DELETE' }),
+}
+
+export const submissionApi = {
+  list: (offset: number, limit: number, s: { signal?: AbortSignal } = {}) => http<Page<Submission>>(`/api/v1/admin/submissions?offset=${offset}&limit=${limit}`, s),
 }

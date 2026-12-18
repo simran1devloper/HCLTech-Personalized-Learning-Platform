@@ -11,12 +11,14 @@ import ErrorState from '@/components/ui/ErrorState.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import { describe, progressionOption } from '@/features/dashboard/analyticsOptions'
 import { adminApi } from '@/services/admin'
+import { useAuthStore } from '@/stores/auth'
 import { dateShort, pct, relativeTime } from '@/utils/format'
 
 const EChart = defineAsyncComponent(() => import('@/features/charts/EChart.vue'))
 const route = useRoute()
 const id = computed(() => String(route.params.id))
 // every request is written to the audit log, so it is not repeated on window focus
+const auth = useAuthStore()
 const q = useQuery({ queryKey: computed(() => ['admin', 'performance', id.value]), queryFn: ({ signal }) => adminApi.performance(id.value, { signal }), staleTime: 60_000, refetchOnWindowFocus: false })
 const s = computed(() => q.data.value?.summary)
 </script>
@@ -31,7 +33,7 @@ const s = computed(() => q.data.value?.summary)
         <div><h1 class="text-2xl font-semibold">{{ q.data.value.user.name }}</h1>
           <p class="text-sm text-muted-foreground">Goal: {{ s.career?.title ?? 'Not set' }} · Last seen {{ q.data.value.user.last_seen_at ? relativeTime(q.data.value.user.last_seen_at) : 'never' }}. The same figures the learner sees.</p></div>
         <Badge v-if="q.data.value.user.status === 'disabled'" tone="danger">disabled</Badge>
-        <RouterLink :to="{ name: 'admin-user', params: { id } }" class="ml-auto text-sm text-primary hover:underline">Manage account</RouterLink>
+        <RouterLink v-if="auth.isAdmin" :to="{ name: 'admin-user', params: { id } }" class="ml-auto text-sm text-primary hover:underline">Manage account</RouterLink>
       </div>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card :interactive="false" class="p-4"><p class="text-xs text-muted-foreground">Career readiness</p><p class="text-2xl font-semibold">{{ pct(s.career?.readiness) }}</p><p class="text-xs text-muted-foreground">{{ s.career ? `${pct(s.career.evidence_confidence)} evidence confidence` : 'No career goal' }}</p></Card>

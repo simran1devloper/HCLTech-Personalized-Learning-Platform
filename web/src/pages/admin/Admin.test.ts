@@ -29,11 +29,13 @@ describe('admin access in the browser', () => {
   it('sends a learner away from every admin page', async () => {
     for (const p of ['/admin/users', '/admin/performance', '/admin/skills', '/admin/audit']) expect(await visit(['learner'], p)).toBe('dashboard')
   })
-  it('lets a reviewer manage the catalogue but not people', async () => {
+  it('lets a reviewer manage the catalogue and read performance and submissions, but not people', async () => {
     expect(await visit(['learner', 'reviewer'], '/admin/skills')).toBe('admin-skills')
     expect(await visit(['learner', 'reviewer'], '/admin/career-roles')).toBe('admin-roles')
     expect(await visit(['learner', 'reviewer'], '/admin/users')).toBe('dashboard')
-    expect(await visit(['learner', 'reviewer'], '/admin/performance/u2')).toBe('dashboard')
+    expect(await visit(['learner', 'reviewer'], '/admin/performance/u2')).toBe('admin-learner')
+    expect(await visit(['learner', 'reviewer'], '/admin/submissions')).toBe('admin-submissions')
+    expect(await visit(['learner', 'reviewer'], '/admin/audit')).toBe('dashboard')
   })
   it('lets an admin in, and stays closed when roles cannot be loaded', async () => {
     expect(await visit(['admin', 'learner'], '/admin/users')).toBe('admin-users')
@@ -44,8 +46,8 @@ describe('admin access in the browser', () => {
   })
   it('lists menu entries by role and forgets roles on sign-out', async () => {
     expect(adminNav(null)).toEqual([]); expect(adminNav(['learner'])).toEqual([])
-    expect(adminNav(['reviewer']).map((n) => n.label)).toEqual(['Manage skills', 'Career roles', 'Courses'])
-    expect(adminNav(['admin']).length).toBe(6)
+    expect(adminNav(['reviewer']).map((n) => n.label)).toEqual(['Compare learners', 'Submitted projects', 'Manage skills', 'Career roles', 'Courses'])
+    expect(adminNav(['admin']).length).toBe(7)
     signIn(); setActivePinia(createPinia()); vi.spyOn(api.authApi, 'me').mockResolvedValue(me(['admin']))
     const s = useAuthStore(); await s.loadRoles(); expect(s.isAdmin).toBe(true); s.logout(); expect(s.roles).toBeNull()
   })

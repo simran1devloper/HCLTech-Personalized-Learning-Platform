@@ -64,7 +64,7 @@ describe('practical task project workspace', () => {
   it('never says the work was verified or reviewed', async () => {
     const { wrapper } = await mountTask()
     const text = wrapper.text()
-    expect(text).toContain('does not run or check your work'); expect(text).toContain('Nobody reviews submissions yet'); expect(text).not.toMatch(/verified|approved|passed/i)
+    expect(text).toContain('does not run or check your work'); expect(text).toContain('no grading or feedback yet'); expect(text).not.toMatch(/verified|approved|passed/i)
   })
   it('shows milestones as plain steps when a task has no written instructions, and an error state with a retry', async () => {
     const { wrapper } = await mountTask(projectFixture(base))

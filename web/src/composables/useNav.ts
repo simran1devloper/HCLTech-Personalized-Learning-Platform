@@ -1,4 +1,4 @@
-import { BookOpen, BarChart3, Bot, Briefcase, ClipboardCheck, FileQuestion, History, LayoutDashboard, Map, Network, ScrollText, Trophy, Users, Wrench } from 'lucide-vue-next'
+import { BookOpen, BarChart3, Bot, Briefcase, ClipboardCheck, FileQuestion, FolderCheck, History, LayoutDashboard, Map, Network, ScrollText, Trophy, Users, Wrench } from 'lucide-vue-next'
 import type { Component } from 'vue'
 
 export interface NavItem { name: string; label: string; icon: Component; keywords: string }
@@ -14,7 +14,8 @@ export const NAV: NavItem[] = [
 
 export const ADMIN_NAV: (NavItem & { roles: string[] })[] = [
   { name: 'admin-users', label: 'Users', icon: Users, keywords: 'admin accounts disable delete roles', roles: ['admin'] },
-  { name: 'admin-performance', label: 'Compare learners', icon: Trophy, keywords: 'admin performance ranking better', roles: ['admin'] },
+  { name: 'admin-performance', label: 'Compare learners', icon: Trophy, keywords: 'admin reviewer performance ranking better compare', roles: ['admin', 'reviewer'] },
+  { name: 'admin-submissions', label: 'Submitted projects', icon: FolderCheck, keywords: 'admin reviewer practical task submissions work', roles: ['admin', 'reviewer'] },
   { name: 'admin-skills', label: 'Manage skills', icon: Wrench, keywords: 'admin reviewer catalogue prerequisites', roles: ['admin', 'reviewer'] },
   { name: 'admin-roles', label: 'Career roles', icon: Briefcase, keywords: 'admin reviewer job requirements', roles: ['admin', 'reviewer'] },
   { name: 'admin-courses', label: 'Courses', icon: BookOpen, keywords: 'admin reviewer modules curriculum lessons', roles: ['admin', 'reviewer'] },

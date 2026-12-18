@@ -41,7 +41,7 @@ const saveText = computed(() => ({ idle: '', saving: 'Saving…', saved: 'All ch
       <div class="flex flex-wrap items-center gap-2 text-sm"><span class="font-medium">Submission</span>
         <Badge :tone="submitted ? 'success' : 'neutral'">{{ submitted ? 'Submitted' : 'Not submitted' }}</Badge>
         <span v-if="submitted && task.submission.submitted_at" class="text-xs text-muted-foreground">{{ new Date(task.submission.submitted_at).toLocaleDateString() }}</span></div>
-      <p class="text-xs text-muted-foreground">{{ submitted ? 'You marked this project as submitted.' : '' }} Nobody reviews submissions yet, and the app does not run or check your work. Submitting records your own claim and does not change your skill score.</p>
+      <p class="text-xs text-muted-foreground">{{ submitted ? 'You marked this project as submitted.' : '' }} Reviewers can read submitted projects. There is no grading or feedback yet, and the app does not run or check your work. Submitting records your own claim and does not change your skill score.</p>
       <ul v-if="!submitted && missing.length" class="list-disc pl-5 text-xs text-muted-foreground" aria-label="Still needed to submit"><li v-for="x in missing" :key="x">{{ x }}</li></ul>
       <div class="flex flex-wrap items-center gap-2">
         <Button v-if="submitted" size="sm" variant="outline" :loading="submitting" @click="emit('reopen')">Withdraw submission to edit</Button>

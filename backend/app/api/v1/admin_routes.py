@@ -1,6 +1,6 @@
 """Admin API (/api/v1/admin). Deny by default: the access-role requirement is attached to each router, so a route cannot be added without one.
 
-``staff`` = admins and reviewers (catalogue, question moderation); ``admins`` = administrators only (people, performance, audit)."""
+``staff`` = admins and reviewers (catalogue, question moderation); ``admins`` = administrators only (people, audit). Reviewers also read performance and submitted projects."""
 from __future__ import annotations
 
 import time
@@ -16,6 +16,7 @@ from app.core.config import AppSettings, get_settings
 from app.core.container import Container, get_container
 from app.core.exceptions import ForbiddenError
 from app.core.security import _bearer, decode_token, get_limiter
+from app.domains.admin.submissions import submissions
 from app.domains.admin import audit
 from app.domains.admin.catalogue import CatalogueAdmin
 from app.domains.admin.courses import CourseAdmin
@@ -176,15 +177,15 @@ def delete_user(user_id: str, body: DeleteUserIn, actor: str = Admin, c: Contain
     return Response(status_code=204)
 
 
-# ================================================================== performance (admin; every view is recorded)
+# ================================================================== performance and submissions (admin and reviewer; every view is recorded)
 def _viewed(c: Container, actor: str, action: str, entity: str, entity_ids: list[str], details: dict | None = None) -> None:
     with c.store.db.begin() as conn:
         for i in entity_ids:
             audit.record(conn, actor, action, entity, i, details)
 
 
-@admins.get("/users/{user_id}/performance")
-def user_performance(user_id: str, actor: str = Admin, c: Container = C):
+@staff.get("/users/{user_id}/performance")
+def user_performance(user_id: str, actor: str = Staff, c: Container = C):
     """The same figures the learner sees on their own analytics page."""
     user = UserAdmin(c.store.db).detail(user_id)
     attempts = []
@@ -202,21 +203,29 @@ def user_performance(user_id: str, actor: str = Admin, c: Container = C):
     return {"user": user, "summary": summary, "attempts": sorted(attempts, key=lambda a: a["started_at"], reverse=True)}
 
 
-@admins.get("/performance")
+@staff.get("/performance")
 def ranking(scope: Literal["role", "skill"], id: str = Query(min_length=1, max_length=80),
             tab: Literal["readiness", "proficiency", "improvement", "engagement"] = "improvement", days: int = Query(30, ge=7, le=365),
-            include_disabled: bool = False, actor: str = Admin, c: Container = C):
+            include_disabled: bool = False, actor: str = Staff, c: Container = C):
     out = PerformanceAdmin(c).ranking(scope=scope, ident=id, tab=tab, days=days, include_disabled=include_disabled)
     _viewed(c, actor, "performance.rank", scope, [id], {"tab": tab, "days": days, "learners": out["learners"]})
     return out
 
 
-@admins.get("/performance/compare")
+@staff.get("/performance/compare")
 def compare(users: list[str] = Query(min_length=2, max_length=4), role: str | None = Query(None, max_length=80), days: int = Query(30, ge=7, le=365),
-            actor: str = Admin, c: Container = C):
+            actor: str = Staff, c: Container = C):
     out = PerformanceAdmin(c).compare(users, role_slug=role, days=days)
     _viewed(c, actor, "performance.compare", "user", [x["user_id"] for x in out["learners"]], {"days": days})
     return out
+
+
+@staff.get("/submissions")
+def list_submissions(offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100), actor: str = Staff, c: Container = C):
+    items, total = submissions(c, offset=offset, limit=limit)
+    if items:
+        _viewed(c, actor, "submissions.view", "user", sorted({i["user_id"] for i in items}))
+    return {"items": items, "total": total, "offset": offset, "limit": limit}
 
 
 @admins.get("/audit")

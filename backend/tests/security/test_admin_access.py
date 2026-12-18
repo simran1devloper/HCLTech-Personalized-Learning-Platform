@@ -9,7 +9,7 @@ from jose import jwt
 from app.core.config import get_settings
 from app.infrastructure.database.roles import RoleRepository
 
-STAFF_AREAS = ("/api/v1/admin/skills", "/api/v1/admin/career-roles", "/api/v1/admin/questions", "/api/v1/admin/courses")
+STAFF_AREAS = ("/api/v1/admin/skills", "/api/v1/admin/career-roles", "/api/v1/admin/questions", "/api/v1/admin/courses", "/api/v1/admin/performance", "/api/v1/admin/submissions")
 SAMPLE = "your-super-secret-jwt-key-change-this-in-production"
 
 
@@ -30,7 +30,7 @@ def test_every_admin_route_enforces_the_access_role(client, account):
     assert len(routes) >= 25
     for method, path in routes:
         label = f"{method} {path}"
-        staff_area = path.startswith(STAFF_AREAS)
+        staff_area = path.startswith(STAFF_AREAS) or path.endswith("/performance")     # one learner's figures
         assert call(client, method, path).status_code == 401, label
         assert call(client, method, path, learner.headers).status_code == 403, label
         reviewer_status = call(client, method, path, reviewer.headers).status_code
