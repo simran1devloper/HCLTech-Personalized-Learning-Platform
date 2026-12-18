@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMutation } from '@tanstack/vue-query'
 import { toast } from 'vue-sonner'
@@ -14,6 +14,7 @@ import Skeleton from '@/components/ui/Skeleton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import StatTile from '@/features/dashboard/StatTile.vue'
+import EChart from '@/features/charts/EChart.vue' // small wrapper; the chart library itself loads on demand
 import RoleCommunity from '@/features/dashboard/RoleCommunity.vue'
 import GoalDialog from '@/features/dashboard/GoalDialog.vue'
 import { accuracyOption, describeAccuracy, describeProficiency, describeWeekly, proficiencyBarsOption, weeklyActivityOption } from '@/features/dashboard/chartOptions'
@@ -22,7 +23,7 @@ import { analyticsApi } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { pct, relativeTime } from '@/utils/format'
 
-const EChart = defineAsyncComponent(() => import('@/features/charts/EChart.vue')) // chart lib loads on demand
+import('@/features/charts/echarts').catch(() => {}) // start the download with the page, not after the data; a failure is shown by the chart itself
 const auth = useAuthStore(); const router = useRouter()
 const { data: s, isPending, isError, error, refetch } = useSummary()
 const recent = useAssessmentList(5)
@@ -31,6 +32,10 @@ const narrative = useMutation({ mutationFn: () => analyticsApi.narrate(), onErro
 const career = computed(() => s.value?.career ?? null)
 const first = computed(() => auth.user?.name.split(' ')[0] ?? '')
 const hasActivity = computed(() => (s.value?.assessments_completed ?? 0) > 0)
+// computed, not built in the template: a new object on every redraw would make the charts clear and animate again
+const weekly = computed(() => s.value && weeklyActivityOption(s.value))
+const proficiency = computed(() => s.value && proficiencyBarsOption(s.value))
+const accuracy = computed(() => s.value && accuracyOption(s.value))
 </script>
 
 <template>
@@ -54,7 +59,7 @@ const hasActivity = computed(() => (s.value?.assessments_completed ?? 0) > 0)
       <div class="grid gap-4 lg:grid-cols-3">
         <Card class="lg:col-span-2">
           <CardHeader title="Weekly activity" description="Completed assessments and questions answered per week" />
-          <CardContent><Skeleton v-if="isPending" class="h-64" /><EChart v-else-if="s" :option="weeklyActivityOption(s)" label="Weekly activity chart" :summary="describeWeekly(s)" /></CardContent>
+          <CardContent><Skeleton v-if="isPending" class="h-64" /><EChart v-else-if="s" :option="weekly!" label="Weekly activity chart" :summary="describeWeekly(s)" /></CardContent>
         </Card>
 
         <Card>
@@ -78,7 +83,7 @@ const hasActivity = computed(() => (s.value?.assessments_completed ?? 0) > 0)
           <CardContent>
             <Skeleton v-if="isPending" class="h-64" />
             <EmptyState v-else-if="!s?.proficiency_series.length" title="No assessed skills yet" description="Complete an assessment to see proficiency."><Button size="sm" @click="router.push({ name: 'assessments' })">Take an assessment</Button></EmptyState>
-            <EChart v-else :option="proficiencyBarsOption(s)" label="Skill proficiency chart" :summary="describeProficiency(s)" :height="Math.max(200, s.proficiency_series.length * 38 + 60)" />
+            <EChart v-else :option="proficiency!" label="Skill proficiency chart" :summary="describeProficiency(s)" :height="Math.max(200, s.proficiency_series.length * 38 + 60)" />
           </CardContent>
         </Card>
 
@@ -105,7 +110,7 @@ const hasActivity = computed(() => (s.value?.assessments_completed ?? 0) > 0)
           <CardContent>
             <Skeleton v-if="isPending" class="h-56" />
             <EmptyState v-else-if="!hasActivity" title="No completed assessments" description="Scores appear here after you submit an assessment." />
-            <EChart v-else-if="s" :option="accuracyOption(s)" label="Assessment score trend" :summary="describeAccuracy(s)" :height="220" />
+            <EChart v-else-if="s" :option="accuracy!" label="Assessment score trend" :summary="describeAccuracy(s)" :height="220" />
           </CardContent>
         </Card>
 
