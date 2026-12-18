@@ -10,6 +10,7 @@ const q = (o: Record<string, string | number | undefined>) => {
 type Sig = { signal?: AbortSignal }
 
 export const authApi = {
+  requestReviewer: () => http<{ status: 'pending' | 'approved' }>('/api/v1/reviewer-access-request', { method: 'POST' }),
   login: (b: { email: string; password: string }) => http<T.TokenResponse>('/auth/login', { method: 'POST', body: b, auth: false }),
   register: (b: { name: string; email: string; password: string }) => http<T.TokenResponse>('/auth/register', { method: 'POST', body: b, auth: false }),
   me: (s: Sig = {}) => http<T.Me>('/auth/me', s),

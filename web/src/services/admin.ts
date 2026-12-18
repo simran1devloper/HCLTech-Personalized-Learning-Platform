@@ -101,3 +101,9 @@ export const courseAdminApi = {
 export const submissionApi = {
   list: (offset: number, limit: number, s: { signal?: AbortSignal } = {}) => http<Page<Submission>>(`/api/v1/admin/submissions?offset=${offset}&limit=${limit}`, s),
 }
+
+export interface AccessRequest { user_id: string; name: string; email: string; account_created_at: string; requested_at: string }
+export const accessApi = {
+  list: (s: { signal?: AbortSignal } = {}) => http<{ items: AccessRequest[] }>('/api/v1/admin/access-requests', s),
+  decide: (userId: string, decision: 'approve' | 'decline') => http<null>(`/api/v1/admin/access-requests/${userId}/${decision}`, { method: 'POST' }),
+}

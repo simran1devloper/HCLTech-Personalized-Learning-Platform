@@ -53,24 +53,25 @@ describe('Register', () => {
   })
 })
 
-describe('signing in as a reviewer', () => {
-  const user = { id: 'u', name: 'Rev R', email: 'r@e.com' }
-  async function signIn(roles: string[]) {
-    vi.spyOn(api.authApi, 'login').mockResolvedValue({ access_token: 't', token_type: 'bearer', user })
-    vi.spyOn(api.authApi, 'me').mockResolvedValue({ ...user, status: 'active', roles })
-    const m = await mountApp(LoginPage, { route: '/login' })
-    await m.wrapper.get('input[value=reviewer]').setValue()
-    await m.wrapper.get('input[type=email]').setValue('r@e.com'); await m.wrapper.get('input[type=password]').setValue('Passw0rd!123')
-    await m.wrapper.get('form').trigger('submit'); await vi.waitFor(() => expect(api.authApi.me).toHaveBeenCalled()); await flushPromises()
-    return m
+describe('choosing a role when creating an account', () => {
+  async function register(role: 'learner' | 'reviewer') {
+    vi.spyOn(api.authApi, 'register').mockResolvedValue({ access_token: 't', token_type: 'bearer', user })
+    const ask = vi.spyOn(api.authApi, 'requestReviewer').mockResolvedValue({ status: 'pending' })
+    const { wrapper } = await mountApp(RegisterPage, { route: '/register' })
+    await wrapper.get(`input[value=${role}]`).setValue()
+    await wrapper.get('input[autocomplete=name]').setValue('Asha K'); await wrapper.get('input[type=email]').setValue('a@e.com'); await wrapper.get('input[type=password]').setValue('Passw0rd!123')
+    await wrapper.get('form').trigger('submit'); await vi.waitFor(() => expect(api.authApi.register).toHaveBeenCalled()); await flushPromises()
+    return ask
   }
-  it('opens the reviewer screens for an account that has the role', async () => {
-    const { router } = await signIn(['learner', 'reviewer'])
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/admin/performance'))
+  it('sends a request to the administrator only for a reviewer', async () => {
+    expect(await register('learner')).not.toHaveBeenCalled()
+    localStorage.clear()
+    vi.restoreAllMocks()
+    expect(await register('reviewer')).toHaveBeenCalledTimes(1)
   })
-  it('refuses, and signs out, an account without it', async () => {
-    const { wrapper } = await signIn(['learner'])
-    expect(wrapper.get('[role=alert]').text()).toContain('does not have reviewer access'); expect(localStorage.getItem('learnai_token')).toBeNull()
+  it('no longer asks for a role at sign-in', async () => {
+    const { wrapper } = await mountApp(LoginPage, { route: '/login' })
+    expect(wrapper.find('input[type=radio]').exists()).toBe(false)
   })
 })
 

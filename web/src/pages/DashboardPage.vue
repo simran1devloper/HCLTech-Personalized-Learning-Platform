@@ -15,6 +15,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import ErrorState from '@/components/ui/ErrorState.vue'
 import StatTile from '@/features/dashboard/StatTile.vue'
 import EChart from '@/features/charts/EChart.vue' // small wrapper; the chart library itself loads on demand
+import AccessRequests from '@/features/admin/AccessRequests.vue'
 import RoleCommunity from '@/features/dashboard/RoleCommunity.vue'
 import GoalDialog from '@/features/dashboard/GoalDialog.vue'
 import { accuracyOption, describeAccuracy, describeProficiency, describeWeekly, proficiencyBarsOption, weeklyActivityOption } from '@/features/dashboard/chartOptions'
@@ -44,6 +45,8 @@ const accuracy = computed(() => s.value && accuracyOption(s.value))
       <div><h1 class="text-2xl font-semibold">Welcome, {{ first }}</h1><p class="text-sm text-muted-foreground">Everything below is computed from your assessments and roadmap.</p></div>
       <Button variant="outline" @click="goalOpen = true"><Target /> {{ career ? 'Change career goal' : 'Set career goal' }}</Button>
     </div>
+
+    <AccessRequests v-if="auth.isAdmin" />
 
     <ErrorState v-if="isError" :message="(error as Error).message" @retry="refetch()" />
     <template v-else>
